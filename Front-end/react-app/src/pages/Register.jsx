@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import api from "../api/axios.js";
-import { useNavigate, Link } from 'react-router-dom';
-import useToast from "../hooks/useToast.js";
+import { Link, useNavigate } from 'react-router-dom';
+import api from '../api/axios.js';
+import AuthLayout from '../components/AuthLayout.jsx';
+import Button from '../components/ui/Button.jsx';
+import useToast from '../hooks/useToast.js';
 
 function Register({ setToken }) {
     const [email, setEmail] = useState('');
@@ -17,12 +19,12 @@ function Register({ setToken }) {
         setError('');
 
         if (!email.trim() || !password) {
-            setError('Please fill in all fields.');
+            setError('Fill in all fields.');
             return;
         }
 
         if (password.length < 6) {
-            setError('Password must be at least 6 characters long.');
+            setError('Password must be at least 6 characters.');
             return;
         }
 
@@ -35,7 +37,7 @@ function Register({ setToken }) {
         try {
             const res = await api.post('/api/auth/register', {
                 email: email.trim(),
-                password
+                password,
             });
 
             if (res.data.token) {
@@ -44,14 +46,14 @@ function Register({ setToken }) {
                     localStorage.setItem('userEmail', res.data.email);
                 }
                 if (setToken) setToken(res.data.token);
-                toast.success("Account created successfully! Welcome 🎉");
+                toast.success('Account created');
                 navigate('/');
             } else {
-                toast.success("Registration successful! Please log in.");
+                toast.success('Account created. Sign in to continue.');
                 navigate('/login');
             }
         } catch (err) {
-            const msg = err.response?.data?.message || 'Registration failed. Please try again.';
+            const msg = err.response?.data?.message || 'Registration failed. Try again.';
             setError(msg);
             toast.error(msg);
         } finally {
@@ -60,68 +62,71 @@ function Register({ setToken }) {
     };
 
     return (
-        <div className="auth-wrapper">
-            <div className="auth-container">
-                <div className="auth-header">
-                    <div className="brand-badge">🔥 HabitFlow</div>
-                    <h1>Create an Account</h1>
-                    <p className="auth-sub">Start your consistency journey with GitHub-style heatmaps</p>
+        <AuthLayout
+            title="Create account"
+            subtitle="Start tracking daily consistency."
+            error={error}
+            footer={
+                <p className="auth-footer-copy">
+                    Already have an account?{' '}
+                    <Link to="/login" className="auth-text-link">
+                        Sign in
+                    </Link>
+                </p>
+            }
+        >
+            <form onSubmit={handleRegister} className="auth-form-fields">
+                <div className="form-group">
+                    <label htmlFor="reg-email">Email</label>
+                    <input
+                        id="reg-email"
+                        value={email}
+                        type="email"
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        autoComplete="email"
+                        required
+                        autoFocus
+                    />
                 </div>
 
-                {error && <div className="err-banner">{error}</div>}
+                <div className="form-group">
+                    <label htmlFor="reg-password">Password (min 6 characters)</label>
+                    <input
+                        id="reg-password"
+                        value={password}
+                        type="password"
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Create a password"
+                        autoComplete="new-password"
+                        required
+                    />
+                </div>
 
-                <form onSubmit={handleRegister} className="auth-form">
-                    <div className="form-group">
-                        <label htmlFor="reg-email">Email Address</label>
-                        <input
-                            id="reg-email"
-                            value={email}
-                            type="email"
-                            onChange={e => setEmail(e.target.value)}
-                            placeholder="name@example.com"
-                            required
-                            autoFocus
-                        />
-                    </div>
+                <div className="form-group">
+                    <label htmlFor="reg-confirm-password">Confirm password</label>
+                    <input
+                        id="reg-confirm-password"
+                        value={confirmPassword}
+                        type="password"
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Repeat password"
+                        autoComplete="new-password"
+                        required
+                    />
+                </div>
 
-                    <div className="form-group">
-                        <label htmlFor="reg-password">Password (min 6 chars)</label>
-                        <input
-                            id="reg-password"
-                            value={password}
-                            type="password"
-                            onChange={e => setPassword(e.target.value)}
-                            placeholder="Create a strong password"
-                            required
-                        />
-                    </div>
-
-                    <div className="form-group">
-                        <label htmlFor="reg-confirm-password">Confirm Password</label>
-                        <input
-                            id="reg-confirm-password"
-                            value={confirmPassword}
-                            type="password"
-                            onChange={e => setConfirmPassword(e.target.value)}
-                            placeholder="Confirm your password"
-                            required
-                        />
-                    </div>
-
-                    <button
-                        type="submit"
-                        className="btn-primary auth-submit"
-                        disabled={loading}
-                    >
-                        {loading ? 'Creating account…' : 'Create Account'}
-                    </button>
-                </form>
-
-                <p className="auth-footer-text">
-                    Already have an account? <Link to="/login" className="auth-link">Sign In</Link>
-                </p>
-            </div>
-        </div>
+                <Button
+                    type="submit"
+                    variant="primary"
+                    size="md"
+                    className="auth-submit-btn"
+                    disabled={loading}
+                >
+                    {loading ? 'Creating account…' : 'Create account'}
+                </Button>
+            </form>
+        </AuthLayout>
     );
 }
 
