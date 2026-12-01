@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import api from "../api/axios.js";
 import ContributionGrid from "../components/ContributionGrid.jsx";
 import AnalyticsChart from "../components/AnalyticsChart.jsx";
-import Footer from "../components/Footer.jsx";
+import AppShell from "../components/AppShell.jsx";
 import useTheme from '../hooks/useTheme.js';
 import useToast from "../hooks/useToast.js";
 import confetti from 'canvas-confetti';
@@ -11,11 +11,19 @@ import confetti from 'canvas-confetti';
 const COLOR_PRESETS = ['#8b7cff', '#22d3ee', '#fb923c', '#34d399', '#f472b6', '#f59e0b', '#ec4899'];
 const UNIT_PRESETS = ['glasses', 'pages', 'mins', 'steps', 'km', 'times'];
 
-const HabitDetail = () => {
+const HabitDetail = ({ setToken }) => {
     const { id } = useParams();
     const navigate = useNavigate();
     const toast = useToast();
-    useTheme();
+    const [theme, setTheme] = useTheme();
+    const userEmail = localStorage.getItem('userEmail') || 'User';
+
+    const handleLogout = () => {
+        localStorage.removeItem('token');
+        localStorage.removeItem('userEmail');
+        if (setToken) setToken(null);
+        toast.info("Logged out successfully");
+    };
 
     const [habit, setHabit] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -175,12 +183,17 @@ const HabitDetail = () => {
 
     if (loading) {
         return (
-            <div className="app-container">
+            <AppShell
+                userEmail={userEmail}
+                theme={theme}
+                onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                onLogout={handleLogout}
+            >
                 <div className="loading-state">
                     <div className="spinner" />
                     <p>Loading habit details…</p>
                 </div>
-            </div>
+            </AppShell>
         );
     }
 
@@ -190,7 +203,13 @@ const HabitDetail = () => {
     const isNumeric = habit.targetType === 'numeric';
 
     return (
-        <div className="app-container detail-page">
+        <AppShell
+            userEmail={userEmail}
+            theme={theme}
+            onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            onLogout={handleLogout}
+        >
+        <div className="detail-page">
             {/* Top Navigation */}
             <div className="detail-nav">
                 <button onClick={() => navigate('/')} className="btn-back">
@@ -595,9 +614,8 @@ const HabitDetail = () => {
                     </div>
                 </div>
             )}
-
-            <Footer />
         </div>
+        </AppShell>
     );
 };
 

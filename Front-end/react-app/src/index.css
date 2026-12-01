@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./styles/tokens.css";
+@import "./styles/shell.css";
 
 * {
     box-sizing: border-box;
@@ -18,9 +19,9 @@ body {
 
 /* Layout Containers */
 .app-container {
-    max-width: 1200px;
+    max-width: var(--container-max);
     margin: 0 auto;
-    padding: 24px 20px;
+    padding: var(--space-6) var(--space-4);
     min-height: 100vh;
     display: flex;
     flex-direction: column;
