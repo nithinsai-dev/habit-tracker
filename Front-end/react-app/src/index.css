@@ -1,74 +1,5 @@
 @import "tailwindcss";
-
-:root {
-    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-    
-    /* Light Theme Palette */
-    --bg: #f8fafc;
-    --surface: #ffffff;
-    --surface-elevated: #ffffff;
-    --surface-2: #f1f5f9;
-    --border: #e2e8f0;
-    --border-hover: #cbd5e1;
-    --text: #0f172a;
-    --text-muted: #64748b;
-    
-    --accent: #6366f1;
-    --accent-hover: #4f46e5;
-    --accent-glow: rgba(99, 102, 241, 0.2);
-    
-    --success: #10b981;
-    --success-hover: #059669;
-    --success-glow: rgba(16, 185, 129, 0.2);
-    
-    --danger: #ef4444;
-    --danger-hover: #dc2626;
-    --danger-glow: rgba(239, 68, 68, 0.2);
-    
-    --warning: #f59e0b;
-    --warning-glow: rgba(245, 158, 11, 0.2);
-    
-    --cell-empty: #e2e8f0;
-    --cell-hover: #cbd5e1;
-    --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-    --shadow-card: 0 4px 16px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
-    --shadow-hover: 0 10px 25px -4px rgba(15, 23, 42, 0.1), 0 4px 10px -2px rgba(15, 23, 42, 0.05);
-    --shadow-modal: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-}
-
-:root[data-theme="dark"] {
-    /* Dark Theme Palette (Sleek Obsidian & Cyber Indigo) */
-    --bg: #0b0f19;
-    --surface: #111827;
-    --surface-elevated: #1a2234;
-    --surface-2: #1e293b;
-    --border: #1f293d;
-    --border-hover: #334155;
-    --text: #f8fafc;
-    --text-muted: #94a3b8;
-    
-    --accent: #818cf8;
-    --accent-hover: #93c5fd;
-    --accent-glow: rgba(129, 140, 248, 0.25);
-    
-    --success: #34d399;
-    --success-hover: #10b981;
-    --success-glow: rgba(52, 211, 153, 0.25);
-    
-    --danger: #f87171;
-    --danger-hover: #ef4444;
-    --danger-glow: rgba(248, 113, 113, 0.25);
-    
-    --warning: #fbbf24;
-    --warning-glow: rgba(251, 191, 36, 0.25);
-    
-    --cell-empty: #1e293b;
-    --cell-hover: #334155;
-    --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.3);
-    --shadow-card: 0 4px 20px -2px rgba(0, 0, 0, 0.45);
-    --shadow-hover: 0 12px 30px -4px rgba(0, 0, 0, 0.65);
-    --shadow-modal: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
-}
+@import "./styles/tokens.css";
 
 * {
     box-sizing: border-box;
@@ -81,7 +12,7 @@ body {
     color: var(--text);
     font-family: var(--font-sans);
     min-height: 100vh;
-    transition: background-color 0.25s ease, color 0.25s ease;
+    transition: background-color var(--transition-fast), color var(--transition-fast);
     -webkit-font-smoothing: antialiased;
 }
 
@@ -137,7 +68,7 @@ body {
     font-size: 0.7rem;
     font-weight: 700;
     background: var(--accent);
-    color: #fff;
+    color: var(--accent-contrast);
     padding: 2px 6px;
     border-radius: 6px;
     letter-spacing: 0.05em;
@@ -165,7 +96,7 @@ body {
     height: 24px;
     border-radius: 50%;
     background: var(--accent);
-    color: #fff;
+    color: var(--accent-contrast);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -313,7 +244,7 @@ body {
     min-height: 50px;
     border: none;
     background: var(--accent);
-    color: #fff;
+    color: var(--accent-contrast);
     font-size: 0.95rem;
     font-weight: 600;
     border-radius: 12px;
@@ -417,7 +348,7 @@ body {
 .filter-pill.active {
     background: var(--accent);
     border-color: var(--accent);
-    color: #ffffff;
+    color: var(--accent-contrast);
     font-weight: 600;
     box-shadow: 0 2px 8px var(--accent-glow);
 }
@@ -524,7 +455,7 @@ body {
 .check-btn-done {
     background: var(--success);
     border-color: var(--success);
-    color: #ffffff;
+    color: var(--accent-contrast);
     box-shadow: 0 4px 12px var(--success-glow);
     animation: popCheck 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -742,6 +673,7 @@ body {
 
 .btn-hero-toggle.done {
     background: var(--success) !important;
+    color: var(--accent-contrast);
     box-shadow: 0 4px 14px var(--success-glow);
 }
 
@@ -1086,7 +1018,7 @@ body {
     padding: 10px 20px;
     border-radius: 10px;
     background: var(--accent);
-    color: #ffffff;
+    color: var(--accent-contrast);
     font-size: 0.9rem;
     font-weight: 600;
     border: none;
@@ -1301,7 +1233,7 @@ body {
 
 .toast-success .toast-icon {
     background: var(--success);
-    color: #fff;
+    color: var(--accent-contrast);
 }
 
 .toast-error .toast-icon {
@@ -1311,7 +1243,7 @@ body {
 
 .toast-info .toast-icon {
     background: var(--accent);
-    color: #fff;
+    color: var(--accent-contrast);
 }
 
 /* Auth Pages Styling */

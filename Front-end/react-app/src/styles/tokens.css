@@ -1,0 +1,141 @@
+/* ==========================================================================
+   HabitFlow Design Tokens (DESIGN.md: Minimal & Sharp)
+   Single accent source of truth: change --accent to re-theme.
+   ========================================================================== */
+
+:root,
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    /* Core Surfaces & Text (Dark) */
+    --bg: #0A0A0B;
+    --surface: #111113;
+    --border: #1F1F23;
+    --text: #EDEDEF;
+    --muted: #8B8B94;
+
+    /* Derived Surfaces & Borders */
+    --surface-elevated: var(--surface);
+    --surface-2: color-mix(in srgb, var(--text) 4%, var(--surface));
+    --border-hover: color-mix(in srgb, var(--text) 18%, var(--border));
+    --text-muted: var(--muted);
+
+    /* Brand Accent & Semantic Colors */
+    --accent: #3ECF8E;
+    --accent-hover: color-mix(in srgb, var(--accent) 88%, var(--text));
+    --accent-contrast: #0A0A0B;
+    --accent-subtle: color-mix(in srgb, var(--accent) 15%, transparent);
+
+    --success: var(--accent);
+    --success-hover: var(--accent-hover);
+    --danger: #F0524D;
+    --danger-hover: color-mix(in srgb, var(--danger) 85%, var(--text));
+    --danger-subtle: color-mix(in srgb, var(--danger) 15%, transparent);
+    --warning: #E5A33D;
+    --warning-subtle: color-mix(in srgb, var(--warning) 15%, transparent);
+
+    /* Heatmap Scale (5 steps from surface to accent: 0.15, 0.35, 0.55, 0.8, 1.0) */
+    --heatmap-0: var(--surface);
+    --heatmap-1: color-mix(in srgb, var(--accent) 15%, var(--surface));
+    --heatmap-2: color-mix(in srgb, var(--accent) 35%, var(--surface));
+    --heatmap-3: color-mix(in srgb, var(--accent) 55%, var(--surface));
+    --heatmap-4: color-mix(in srgb, var(--accent) 80%, var(--surface));
+    --heatmap-5: var(--accent);
+
+    /* Legacy Heat/Shadow Aliases (neutralized per DESIGN.md) */
+    --cell-empty: color-mix(in srgb, var(--text) 6%, var(--surface));
+    --cell-hover: color-mix(in srgb, var(--text) 14%, var(--surface));
+    --accent-glow: var(--accent-subtle);
+    --success-glow: var(--accent-subtle);
+    --danger-glow: var(--danger-subtle);
+    --warning-glow: var(--warning-subtle);
+    --shadow-sm: none;
+    --shadow-card: none;
+    --shadow-hover: none;
+    --shadow-modal: none;
+
+    /* Typography */
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --text-xs: 0.75rem;    /* 12px */
+    --text-sm: 0.875rem;   /* 14px */
+    --text-base: 1rem;     /* 16px */
+    --text-lg: 1.25rem;    /* 20px */
+    --text-xl: 1.75rem;    /* 28px */
+    --text-2xl: 2.5rem;    /* 40px */
+
+    --weight-regular: 400;
+    --weight-medium: 500;
+    --weight-semibold: 600;
+
+    --leading-tight: 1.2;
+    --leading-snug: 1.35;
+    --leading-normal: 1.5;
+    --tracking-tight: -0.02em;
+    --tracking-label: 0.06em;
+
+    /* Layout & 8px Spacing Grid */
+    --container-max: 1080px;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-10: 40px;
+    --space-12: 48px;
+    --space-16: 64px;
+
+    /* Radii & Borders */
+    --radius-control: 8px;
+    --radius-card: 12px;
+    --border-width: 1px;
+
+    /* Motion & Focus */
+    --duration-fast: 150ms;
+    --ease-out: ease-out;
+    --transition-fast: 150ms ease-out;
+    --focus-ring-width: 2px;
+    --focus-ring-color: var(--accent);
+}
+
+:root[data-theme="light"] {
+    color-scheme: light;
+
+    /* Core Surfaces & Text (Light) */
+    --bg: #FAFAFA;
+    --surface: #FFFFFF;
+    --border: #E6E6EA;
+    --text: #111113;
+    --muted: #6B6B76;
+
+    /* Derived Surfaces & Borders */
+    --surface-elevated: var(--surface);
+    --surface-2: color-mix(in srgb, var(--text) 4%, var(--surface));
+    --border-hover: color-mix(in srgb, var(--text) 20%, var(--border));
+    --text-muted: var(--muted);
+
+    /* Heatmap & Semantic Adjustments on Light Surface */
+    --cell-empty: color-mix(in srgb, var(--text) 6%, var(--surface));
+    --cell-hover: color-mix(in srgb, var(--text) 14%, var(--surface));
+}
+
+/* Global Accessible Focus & Reduced Motion */
+:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: 2px;
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
