@@ -1,15 +1,44 @@
-import { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import api from "../api/axios.js";
-import ContributionGrid from "../components/ContributionGrid.jsx";
-import AnalyticsChart from "../components/AnalyticsChart.jsx";
-import AppShell from "../components/AppShell.jsx";
+import { useState, useEffect, useCallback } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import {
+    AlertCircle,
+    Archive,
+    ArrowLeft,
+    Check,
+    Flame,
+    Hash,
+    Pencil,
+    RotateCcw,
+    Snowflake,
+    Trash2,
+    Trophy,
+    X,
+} from 'lucide-react';
+import api from '../api/axios.js';
+import ContributionGrid from '../components/ContributionGrid.jsx';
+import AnalyticsChart from '../components/AnalyticsChart.jsx';
+import AppShell from '../components/AppShell.jsx';
+import Button from '../components/ui/Button.jsx';
+import Chip from '../components/ui/Chip.jsx';
+import EmptyState from '../components/ui/EmptyState.jsx';
+import IconButton from '../components/ui/IconButton.jsx';
+import Skeleton from '../components/ui/Skeleton.jsx';
+import Stat from '../components/ui/Stat.jsx';
 import useTheme from '../hooks/useTheme.js';
-import useToast from "../hooks/useToast.js";
-import confetti from 'canvas-confetti';
+import useToast from '../hooks/useToast.js';
+import { formatEntryNote, formatStrengthLevel } from '../utils/habitDisplay.js';
 
-const COLOR_PRESETS = ['#8b7cff', '#22d3ee', '#fb923c', '#34d399', '#f472b6', '#f59e0b', '#ec4899'];
+const COLOR_PRESETS = ['#3ECF8E', '#8b7cff', '#22d3ee', '#fb923c', '#f472b6', '#f59e0b', '#ec4899'];
 const UNIT_PRESETS = ['glasses', 'pages', 'mins', 'steps', 'km', 'times'];
+
+const CATEGORY_CLASS_MAP = {
+    Career: 'career',
+    Health: 'health',
+    Fitness: 'fitness',
+    Finance: 'finance',
+    Learning: 'learning',
+    General: 'general',
+};
 
 const HabitDetail = ({ setToken }) => {
     const { id } = useParams();
@@ -18,15 +47,10 @@ const HabitDetail = ({ setToken }) => {
     const [theme, setTheme] = useTheme();
     const userEmail = localStorage.getItem('userEmail') || 'User';
 
-    const handleLogout = () => {
-        localStorage.removeItem('token');
-        localStorage.removeItem('userEmail');
-        if (setToken) setToken(null);
-        toast.info("Logged out successfully");
-    };
-
     const [habit, setHabit] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [fetchError, setFetchError] = useState('');
+    const [notFound, setNotFound] = useState(false);
     const [toggling, setToggling] = useState(false);
     const [freezing, setFreezing] = useState(false);
 
@@ -35,7 +59,7 @@ const HabitDetail = ({ setToken }) => {
     const [editName, setEditName] = useState('');
     const [editDesc, setEditDesc] = useState('');
     const [editCat, setEditCat] = useState('General');
-    const [editColor, setEditColor] = useState('#8b7cff');
+    const [editColor, setEditColor] = useState(COLOR_PRESETS[0]);
     const [editFreq, setEditFreq] = useState('daily');
     const [editTargetType, setEditTargetType] = useState('boolean');
     const [editTargetValue, setEditTargetValue] = useState(1);
@@ -46,66 +70,104 @@ const HabitDetail = ({ setToken }) => {
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [deleting, setDeleting] = useState(false);
 
+    const syncEditForm = (data) => {
+        setEditName(data.name);
+        setEditDesc(data.description || '');
+        setEditCat(data.category || 'General');
+        setEditColor(data.color || COLOR_PRESETS[0]);
+        setEditFreq(data.frequency || 'daily');
+        setEditTargetType(data.targetType || 'boolean');
+        setEditTargetValue(data.targetValue || 1);
+        setEditUnit(data.unit || 'glasses');
+    };
+
+    const loadHabit = useCallback(async () => {
+        setLoading(true);
+        setFetchError('');
+        setNotFound(false);
+        try {
+            const res = await api.get(`/api/habits/${id}`);
+            setHabit(res.data);
+            syncEditForm(res.data);
+        } catch (err) {
+            console.error('Error fetching habit:', err);
+            if (err.response?.status === 404) {
+                setNotFound(true);
+                setFetchError('Habit not found.');
+            } else {
+                setFetchError('Could not load habit details. Check your connection and try again.');
+            }
+        } finally {
+            setLoading(false);
+        }
+    }, [id]);
+
     useEffect(() => {
         let isMounted = true;
+
         api.get(`/api/habits/${id}`)
-            .then(res => {
-                if (isMounted) {
-                    setHabit(res.data);
-                    setEditName(res.data.name);
-                    setEditDesc(res.data.description || '');
-                    setEditCat(res.data.category || 'General');
-                    setEditColor(res.data.color || '#8b7cff');
-                    setEditFreq(res.data.frequency || 'daily');
-                    setEditTargetType(res.data.targetType || 'boolean');
-                    setEditTargetValue(res.data.targetValue || 1);
-                    setEditUnit(res.data.unit || 'glasses');
-                    setLoading(false);
+            .then((res) => {
+                if (!isMounted) return;
+                setHabit(res.data);
+                syncEditForm(res.data);
+                setFetchError('');
+                setNotFound(false);
+            })
+            .catch((err) => {
+                if (!isMounted) return;
+                console.error('Error fetching habit:', err);
+                if (err.response?.status === 404) {
+                    setNotFound(true);
+                    setFetchError('Habit not found.');
+                    toast.error('Habit not found');
+                } else {
+                    setFetchError('Could not load habit details. Check your connection and try again.');
+                    toast.error('Failed to load habit');
                 }
             })
-            .catch(err => {
-                if (isMounted) {
-                    console.error("Error fetching habit:", err);
-                    toast.error("Habit not found");
-                    navigate('/');
-                }
+            .finally(() => {
+                if (isMounted) setLoading(false);
             });
 
         return () => {
             isMounted = false;
         };
-    }, [id, navigate, toast]);
+    }, [id, toast]);
+
+    useEffect(() => {
+        if (!isEditOpen && !isDeleteOpen) return;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                setIsEditOpen(false);
+                setIsDeleteOpen(false);
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [isEditOpen, isDeleteOpen]);
+
+    const handleLogout = () => {
+        localStorage.removeItem('token');
+        localStorage.removeItem('userEmail');
+        if (setToken) setToken(null);
+        toast.info('Signed out');
+    };
 
     const handleToggleToday = async (note = '') => {
         if (toggling) return;
         setToggling(true);
 
-        const willBeCompleted = !habit.isCompletedToday;
-
-        if (willBeCompleted) {
-            try {
-                confetti({
-                    particleCount: 60,
-                    spread: 70,
-                    origin: { y: 0.7 },
-                    colors: [habit.color || '#8b7cff', '#34d399', '#fbbf24']
-                });
-            } catch {
-                // ignore confetti error
-            }
-        }
-
         try {
             const res = await api.patch(`/api/habits/${id}/toggle`, { note });
-            setHabit(res.data);
+            setHabit((prev) => ({ ...prev, ...res.data }));
             if (res.data.isCompletedToday) {
-                toast.success(`Completed for today! 🔥 Streak: ${res.data.streak}`);
+                toast.success(`Completed for today — streak: ${res.data.streak}d`);
             } else {
-                toast.info("Marked as undone");
+                toast.info('Marked incomplete');
             }
         } catch (err) {
-            console.error("Toggle error:", err);
-            toast.error("Failed to update status");
+            console.error('Toggle error:', err);
+            toast.error('Failed to update status');
         } finally {
             setToggling(false);
         }
@@ -116,11 +178,11 @@ const HabitDetail = ({ setToken }) => {
         setFreezing(true);
         try {
             const res = await api.post(`/api/habits/${id}/freeze`);
-            setHabit(res.data);
-            toast.success("Streak freeze applied! Your streak is saved ❄️🔥");
+            setHabit((prev) => ({ ...prev, ...res.data }));
+            toast.success('Streak freeze applied');
         } catch (err) {
-            console.error("Freeze error:", err);
-            toast.error(err.response?.data?.message || "Failed to apply streak freeze");
+            console.error('Freeze error:', err);
+            toast.error(err.response?.data?.message || 'Failed to apply streak freeze');
         } finally {
             setFreezing(false);
         }
@@ -129,18 +191,20 @@ const HabitDetail = ({ setToken }) => {
     const handleToggleArchive = async () => {
         try {
             const res = await api.patch(`/api/habits/${id}/archive`);
-            setHabit(prev => ({ ...prev, isArchived: res.data.isArchived }));
-            toast.success(res.data.isArchived ? "Habit moved to archives 📦" : "Habit restored to active dashboard 🎉");
+            setHabit((prev) => ({ ...prev, isArchived: res.data.isArchived }));
+            toast.success(
+                res.data.isArchived ? 'Habit archived' : 'Habit restored to active dashboard'
+            );
         } catch (err) {
-            console.error("Archive error:", err);
-            toast.error("Failed to update archive status");
+            console.error('Archive error:', err);
+            toast.error('Failed to update archive status');
         }
     };
 
     const handleSaveEdit = async (e) => {
         e.preventDefault();
         if (!editName.trim()) {
-            toast.error("Name cannot be empty");
+            toast.error('Name cannot be empty');
             return;
         }
 
@@ -153,16 +217,17 @@ const HabitDetail = ({ setToken }) => {
                 color: editColor,
                 frequency: editFreq,
                 targetType: editTargetType,
-                targetValue: editTargetType === 'numeric' ? Math.max(1, Number(editTargetValue) || 1) : 1,
-                unit: editTargetType === 'numeric' ? editUnit : ''
+                targetValue:
+                    editTargetType === 'numeric' ? Math.max(1, Number(editTargetValue) || 1) : 1,
+                unit: editTargetType === 'numeric' ? editUnit : '',
             });
 
-            setHabit(res.data);
-            toast.success("Habit updated successfully!");
+            setHabit((prev) => ({ ...prev, ...res.data }));
+            toast.success('Habit updated');
             setIsEditOpen(false);
         } catch (err) {
-            console.error("Update error:", err);
-            toast.error("Failed to save changes");
+            console.error('Update error:', err);
+            toast.error('Failed to save changes');
         } finally {
             setSaving(false);
         }
@@ -172,449 +237,575 @@ const HabitDetail = ({ setToken }) => {
         setDeleting(true);
         try {
             await api.delete(`/api/habits/${id}`);
-            toast.success("Habit deleted successfully");
+            toast.success('Habit deleted');
             navigate('/');
         } catch (err) {
-            console.error("Delete error:", err);
-            toast.error("Failed to delete habit");
+            console.error('Delete error:', err);
+            toast.error('Failed to delete habit');
             setDeleting(false);
         }
     };
+
+    const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
 
     if (loading) {
         return (
             <AppShell
                 userEmail={userEmail}
                 theme={theme}
-                onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                onToggleTheme={toggleTheme}
                 onLogout={handleLogout}
             >
-                <div className="loading-state">
-                    <div className="spinner" />
-                    <p>Loading habit details…</p>
+                <div className="detail-skeleton" aria-label="Loading habit details">
+                    <div className="detail-nav">
+                        <Skeleton variant="strip" />
+                        <Skeleton variant="strip" />
+                    </div>
+                    <Skeleton variant="title" />
+                    <Skeleton variant="card" className="detail-skeleton-heatmap" />
+                    <Skeleton variant="card" />
                 </div>
             </AppShell>
         );
     }
 
-    if (!habit) return null;
+    if (fetchError || !habit) {
+        return (
+            <AppShell
+                userEmail={userEmail}
+                theme={theme}
+                onToggleTheme={toggleTheme}
+                onLogout={handleLogout}
+            >
+                <EmptyState
+                    icon={<AlertCircle size={20} strokeWidth={1.5} />}
+                    title={notFound ? 'Habit not found' : 'Could not load habit'}
+                    description={fetchError || 'This habit does not exist or could not be loaded.'}
+                    action={
+                        <div className="detail-error-actions">
+                            {!notFound && (
+                                <Button variant="secondary" size="sm" onClick={loadHabit}>
+                                    Retry
+                                </Button>
+                            )}
+                            <Button variant="primary" size="sm" onClick={() => navigate('/')}>
+                                Back to habits
+                            </Button>
+                        </div>
+                    }
+                />
+            </AppShell>
+        );
+    }
 
-    const accentColor = habit.color || '#8b7cff';
     const isNumeric = habit.targetType === 'numeric';
+    const category = habit.category || 'General';
+    const categoryKey = CATEGORY_CLASS_MAP[category] || 'general';
+    const strengthLabel = formatStrengthLevel(habit.strengthLevel) || 'Forming';
+
+    const sortedEntries = [...(habit.entries || [])]
+        .sort((a, b) => new Date(b.date) - new Date(a.date))
+        .slice(0, 10);
 
     return (
         <AppShell
             userEmail={userEmail}
             theme={theme}
-            onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            onToggleTheme={toggleTheme}
             onLogout={handleLogout}
         >
-        <div className="detail-page">
-            {/* Top Navigation */}
-            <div className="detail-nav">
-                <button onClick={() => navigate('/')} className="btn-back">
-                    ← Back to Habits
-                </button>
+            <div className="detail-page">
+                {/* Action Toolbar */}
+                <div className="detail-nav">
+                    <Button variant="ghost" size="sm" onClick={() => navigate('/')}>
+                        <ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />
+                        <span>Habits</span>
+                    </Button>
 
-                <div className="detail-top-actions">
-                    <button
-                        className="btn-archive"
-                        onClick={handleToggleArchive}
-                        title={habit.isArchived ? "Restore to active dashboard" : "Archive habit"}
-                    >
-                        {habit.isArchived ? '📥 Restore Habit' : '📦 Archive Habit'}
-                    </button>
-                    <button
-                        className="btn-edit"
-                        onClick={() => setIsEditOpen(true)}
-                        title="Edit habit details"
-                    >
-                        ✎ Edit Habit
-                    </button>
-                    <button
-                        className="btn-delete"
-                        onClick={() => setIsDeleteOpen(true)}
-                        title="Delete habit"
-                    >
-                        🗑 Delete
-                    </button>
+                    <div className="detail-top-actions">
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={handleToggleArchive}
+                            title={habit.isArchived ? 'Restore to active habits' : 'Archive habit'}
+                        >
+                            {habit.isArchived ? (
+                                <RotateCcw size={16} strokeWidth={1.5} aria-hidden="true" />
+                            ) : (
+                                <Archive size={16} strokeWidth={1.5} aria-hidden="true" />
+                            )}
+                            <span>{habit.isArchived ? 'Restore' : 'Archive'}</span>
+                        </Button>
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setIsEditOpen(true)}
+                            title="Edit habit"
+                        >
+                            <Pencil size={16} strokeWidth={1.5} aria-hidden="true" />
+                            <span>Edit</span>
+                        </Button>
+                        <Button
+                            variant="danger"
+                            size="sm"
+                            onClick={() => setIsDeleteOpen(true)}
+                            title="Delete habit"
+                        >
+                            <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
+                            <span>Delete</span>
+                        </Button>
+                    </div>
                 </div>
-            </div>
 
-            {/* Archived Alert Banner if archived */}
-            {habit.isArchived && (
-                <div className="archive-notice-banner">
-                    <span>📦 This habit is currently archived. It will not appear on the active daily dashboard.</span>
-                    <button className="btn-restore-link" onClick={handleToggleArchive}>Restore to Active</button>
-                </div>
-            )}
-
-            {/* Streak Freeze Alert Banner if eligible */}
-            {habit.canFreezeYesterday && (habit.streakFreezesAvailable > 0) && (
-                <div className="freeze-alert-banner">
-                    <div className="freeze-alert-left">
-                        <span className="freeze-icon">❄️</span>
-                        <div>
-                            <strong>Missed yesterday?</strong>
-                            <p>You can use 1 of your {habit.streakFreezesAvailable} Streak Freezes to protect your streak!</p>
+                {/* Archived Notice */}
+                {habit.isArchived && (
+                    <div className="detail-banner detail-banner-warning" role="status">
+                        <div className="detail-banner-left">
+                            <Archive size={16} strokeWidth={1.5} aria-hidden="true" />
+                            <span>This habit is archived and hidden from the active dashboard.</span>
                         </div>
-                    </div>
-                    <button
-                        className="btn-use-freeze"
-                        onClick={handleApplyFreeze}
-                        disabled={freezing}
-                    >
-                        {freezing ? 'Protecting…' : '❄️ Freeze Yesterday'}
-                    </button>
-                </div>
-            )}
-
-            {/* Header / Hero Card */}
-            <header className="detail-header-card" style={{ borderColor: accentColor }}>
-                <div className="detail-header-left">
-                    <div className="detail-tags">
-                        <span className="category-pill" style={{ borderColor: accentColor, color: accentColor }}>
-                            {habit.category}
-                        </span>
-                        {habit.frequency && (
-                            <span className="frequency-pill">{habit.frequency}</span>
-                        )}
-                        {isNumeric && (
-                            <span className="numeric-badge-pill">
-                                🎯 Target: {habit.targetValue} {habit.unit}
-                            </span>
-                        )}
-                        {habit.strengthLevel && (
-                            <span className="strength-pill">
-                                {habit.strengthLevel}
-                            </span>
-                        )}
-                    </div>
-                    <h1 className="detail-title">{habit.name}</h1>
-                    {habit.description && (
-                        <p className="detail-desc">{habit.description}</p>
-                    )}
-                </div>
-
-                <div className="detail-header-right">
-                    <button
-                        type="button"
-                        className={`btn-hero-toggle ${habit.isCompletedToday ? 'done' : ''}`}
-                        onClick={() => handleToggleToday('')}
-                        disabled={toggling}
-                        style={{ backgroundColor: habit.isCompletedToday ? '#10b981' : accentColor }}
-                    >
-                        {habit.isCompletedToday ? '✓ Completed Today' : 'Mark Done Today 🔥'}
-                    </button>
-                </div>
-            </header>
-
-            {/* Analytics Summary Stats Banner */}
-            <section className="stats-banner">
-                <div className="stats-card">
-                    <span className="stats-label">Current Streak</span>
-                    <span className="stats-value highlight-fire">
-                        🔥 {habit.streak || 0} {habit.streak === 1 ? 'day' : 'days'}
-                    </span>
-                    <span className="stats-subtext">Active streak</span>
-                </div>
-
-                <div className="stats-card">
-                    <span className="stats-label">Best Record</span>
-                    <span className="stats-value highlight-trophy">
-                        🏆 {habit.bestStreak || 0} {habit.bestStreak === 1 ? 'day' : 'days'}
-                    </span>
-                    <span className="stats-subtext">Personal record</span>
-                </div>
-
-                <div className="stats-card">
-                    <span className="stats-label">Habit Strength</span>
-                    <span className="stats-value highlight-accent">
-                        💎 {habit.habitStrength || 0}%
-                    </span>
-                    <span className="stats-subtext">{habit.strengthLevel || 'Forming 🌱'}</span>
-                </div>
-
-                <div className="stats-card">
-                    <span className="stats-label">30-Day Consistency</span>
-                    <span className="stats-value highlight-green">
-                        📈 {habit.completionRate30 || 0}%
-                    </span>
-                    <span className="stats-subtext">{habit.totalCompletions || 0} total check-ins</span>
-                </div>
-            </section>
-
-            {/* Day of the Week Analytics Chart */}
-            <section className="detail-section">
-                <div className="card-surface">
-                    <AnalyticsChart
-                        dayOfWeekStats={habit.dayOfWeekStats || {}}
-                        color={accentColor}
-                        title="Day-of-Week Completion Pattern"
-                    />
-                </div>
-            </section>
-
-            {/* Contribution Grid Heatmap Section */}
-            <section className="detail-section">
-                <div className="section-header">
-                    <h2>GitHub-Style Consistency Heatmap</h2>
-                    <span className="section-sub">Hover or click any cell to inspect activity and attached reflection notes</span>
-                </div>
-                <div className="card-surface">
-                    <ContributionGrid
-                        entries={habit.entries || []}
-                        color={accentColor}
-                        isCompletedToday={habit.isCompletedToday}
-                        onComplete={handleToggleToday}
-                        frequency={habit.frequency || 'daily'}
-                    />
-                </div>
-            </section>
-
-            {/* Recent Completions Log */}
-            <section className="detail-section">
-                <div className="section-header">
-                    <h2>Recent History & Notes</h2>
-                    <span className="section-sub">Timeline of completed sessions</span>
-                </div>
-
-                {(!habit.entries || habit.entries.length === 0) ? (
-                    <div className="empty-history-card">
-                        <p>No check-in history yet. Mark today as completed to start your log!</p>
-                    </div>
-                ) : (
-                    <div className="history-timeline">
-                        {[...habit.entries]
-                            .sort((a, b) => new Date(b.date) - new Date(a.date))
-                            .slice(0, 10)
-                            .map((entry, idx) => (
-                                <div key={idx} className="timeline-item">
-                                    <div
-                                        className="timeline-dot"
-                                        style={{ backgroundColor: entry.isFreeze ? '#38bdf8' : accentColor }}
-                                    />
-                                    <div className="timeline-content">
-                                        <div className="timeline-date">
-                                            {new Date(entry.date).toLocaleDateString(undefined, {
-                                                weekday: 'short',
-                                                year: 'numeric',
-                                                month: 'short',
-                                                day: 'numeric'
-                                            })}
-                                            {entry.isFreeze && (
-                                                <span className="freeze-tag-pill">❄️ Protected by Streak Freeze</span>
-                                            )}
-                                        </div>
-                                        {entry.note ? (
-                                            <p className="timeline-note">“{entry.note}”</p>
-                                        ) : (
-                                            <span className="timeline-note-empty">Check-in recorded</span>
-                                        )}
-                                    </div>
-                                </div>
-                            ))}
+                        <Button variant="secondary" size="sm" onClick={handleToggleArchive}>
+                            Restore
+                        </Button>
                     </div>
                 )}
-            </section>
 
-            {/* Edit Habit Modal */}
-            {isEditOpen && (
-                <div className="modal-overlay" onClick={() => setIsEditOpen(false)}>
-                    <div className="modal-card modal-card-wide" onClick={e => e.stopPropagation()}>
-                        <div className="modal-header">
-                            <h3>Edit Habit</h3>
-                            <button className="modal-close-btn" onClick={() => setIsEditOpen(false)}>✕</button>
+                {/* Streak Freeze Banner */}
+                {habit.canFreezeYesterday && habit.streakFreezesAvailable > 0 && (
+                    <div className="detail-banner detail-banner-freeze" role="status">
+                        <div className="detail-banner-left">
+                            <Snowflake size={16} strokeWidth={1.5} aria-hidden="true" />
+                            <span>
+                                Missed the previous scheduled day? Use 1 of{' '}
+                                <span className="tabular-nums">{habit.streakFreezesAvailable}</span>{' '}
+                                remaining freezes to protect your streak.
+                            </span>
+                        </div>
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={handleApplyFreeze}
+                            disabled={freezing}
+                        >
+                            <Snowflake size={16} strokeWidth={1.5} aria-hidden="true" />
+                            <span>{freezing ? 'Applying…' : 'Freeze yesterday'}</span>
+                        </Button>
+                    </div>
+                )}
+
+                {/* Title Header */}
+                <header className="detail-title-header">
+                    <div className="detail-title-left">
+                        <div className="detail-meta-row">
+                            <span className="detail-meta-cat">
+                                <span
+                                    className={`habit-cat-dot habit-cat-dot-${categoryKey}`}
+                                    aria-hidden="true"
+                                />
+                                <span>{category}</span>
+                            </span>
+                            {habit.frequency && (
+                                <>
+                                    <span className="meta-sep" aria-hidden="true">·</span>
+                                    <span className="meta-cap">{habit.frequency}</span>
+                                </>
+                            )}
+                            {isNumeric && (
+                                <>
+                                    <span className="meta-sep" aria-hidden="true">·</span>
+                                    <span className="tabular-nums">
+                                        Target: {habit.targetValue} {habit.unit}
+                                        {habit.todayValue !== undefined &&
+                                            ` (${habit.todayValue} today)`}
+                                    </span>
+                                </>
+                            )}
+                            <span className="meta-sep" aria-hidden="true">·</span>
+                            <span>{strengthLabel}</span>
                         </div>
 
-                        <form onSubmit={handleSaveEdit} className="modal-form">
-                            <div className="form-group">
-                                <label htmlFor="edit-name">Habit Name *</label>
-                                <input
-                                    id="edit-name"
-                                    type="text"
-                                    value={editName}
-                                    onChange={e => setEditName(e.target.value)}
-                                    required
-                                />
-                            </div>
+                        <h1 className="detail-heading">{habit.name}</h1>
+                        {habit.description && (
+                            <p className="detail-subtitle">{habit.description}</p>
+                        )}
+                    </div>
 
-                            <div className="form-group">
-                                <label htmlFor="edit-desc">Description</label>
-                                <input
-                                    id="edit-desc"
-                                    type="text"
-                                    value={editDesc}
-                                    onChange={e => setEditDesc(e.target.value)}
-                                />
-                            </div>
+                    <Button
+                        variant={habit.isCompletedToday ? 'secondary' : 'primary'}
+                        size="md"
+                        onClick={() => handleToggleToday('')}
+                        disabled={toggling}
+                        className="detail-toggle-btn"
+                    >
+                        <Check size={16} strokeWidth={1.5} aria-hidden="true" />
+                        <span>
+                            {habit.isCompletedToday ? 'Completed today' : 'Mark done today'}
+                        </span>
+                    </Button>
+                </header>
 
-                            <div className="form-group">
-                                <label>Tracking Goal Type</label>
-                                <div className="tracking-type-toggle">
-                                    <button
-                                        type="button"
-                                        className={`tracking-type-btn ${editTargetType === 'boolean' ? 'active' : ''}`}
-                                        onClick={() => setEditTargetType('boolean')}
-                                    >
-                                        ✓ Yes / No Check-off
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className={`tracking-type-btn ${editTargetType === 'numeric' ? 'active' : ''}`}
-                                        onClick={() => setEditTargetType('numeric')}
-                                    >
-                                        🔢 Numeric Target
-                                    </button>
-                                </div>
-                            </div>
+                {/* Hero: Full-Width Contribution Heatmap Directly Under Title */}
+                <section className="detail-card detail-heatmap-hero" aria-label="Consistency heatmap">
+                    <ContributionGrid
+                        entries={habit.entries || []}
+                        onComplete={handleToggleToday}
+                        frequency={habit.frequency || 'daily'}
+                        targetType={habit.targetType || 'boolean'}
+                        targetValue={habit.targetValue || 1}
+                        unit={habit.unit || ''}
+                    />
+                </section>
 
-                            {editTargetType === 'numeric' && (
-                                <div className="form-row numeric-inputs-row">
-                                    <div className="form-group">
-                                        <label htmlFor="edit-target-val">Daily Target Value</label>
-                                        <input
-                                            id="edit-target-val"
-                                            type="number"
-                                            min="1"
-                                            value={editTargetValue}
-                                            onChange={e => setEditTargetValue(Math.max(1, parseInt(e.target.value) || 1))}
-                                            required
-                                        />
-                                    </div>
-                                    <div className="form-group">
-                                        <label htmlFor="edit-unit">Unit of Measure</label>
-                                        <input
-                                            id="edit-unit"
-                                            type="text"
-                                            value={editUnit}
-                                            onChange={e => setEditUnit(e.target.value)}
-                                            required
-                                        />
-                                    </div>
-                                </div>
-                            )}
+                {/* Stats Strip Below Heatmap */}
+                <section className="detail-stats-strip" aria-label="Habit statistics">
+                    <Stat
+                        label="Current streak"
+                        value={`${habit.streak || 0}d`}
+                        icon={<Flame size={16} strokeWidth={1.5} />}
+                        accent={(habit.streak || 0) > 0}
+                    />
+                    <div className="dash-stats-divider" aria-hidden="true" />
+                    <Stat
+                        label="Best streak"
+                        value={`${habit.bestStreak || 0}d`}
+                        icon={<Trophy size={16} strokeWidth={1.5} />}
+                    />
+                    <div className="dash-stats-divider" aria-hidden="true" />
+                    <Stat
+                        label="Strength"
+                        value={`${habit.habitStrength || 0}%`}
+                        subtext={strengthLabel}
+                    />
+                    <div className="dash-stats-divider" aria-hidden="true" />
+                    <Stat
+                        label="30-day rate"
+                        value={`${habit.completionRate30 || 0}%`}
+                        subtext={`${habit.totalCompletions || 0} total`}
+                    />
+                </section>
 
-                            {editTargetType === 'numeric' && (
-                                <div className="unit-presets-row">
-                                    <span className="unit-presets-label">Presets:</span>
-                                    {UNIT_PRESETS.map(u => (
-                                        <button
-                                            type="button"
-                                            key={u}
-                                            className={`unit-preset-chip ${editUnit === u ? 'selected' : ''}`}
-                                            onClick={() => setEditUnit(u)}
+                {/* Notes Timeline & Weekday Chart */}
+                <div className="detail-lower-grid">
+                    <section className="detail-card" aria-label="Notes timeline">
+                        <div className="detail-card-header">
+                            <h2 className="detail-section-title">Notes timeline</h2>
+                            <span className="detail-section-meta tabular-nums">
+                                Latest {sortedEntries.length}
+                            </span>
+                        </div>
+
+                        {sortedEntries.length === 0 ? (
+                            <p className="detail-empty-timeline">
+                                No check-ins logged yet. Mark today done or select today on the
+                                heatmap to attach a note.
+                            </p>
+                        ) : (
+                            <ul className="detail-timeline-list">
+                                {sortedEntries.map((entry, idx) => {
+                                    const cleanNote = formatEntryNote(entry.note);
+                                    return (
+                                        <li
+                                            key={entry._id || entry.dateStr || idx}
+                                            className="detail-timeline-item"
                                         >
-                                            {u}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
+                                            <span
+                                                className={`detail-timeline-dot ${
+                                                    entry.isFreeze ? 'detail-timeline-dot-freeze' : ''
+                                                }`}
+                                                aria-hidden="true"
+                                            />
+                                            <div className="detail-timeline-body">
+                                                <div className="detail-timeline-date-row">
+                                                    <span className="detail-timeline-date tabular-nums">
+                                                        {new Date(entry.date).toLocaleDateString(
+                                                            undefined,
+                                                            {
+                                                                weekday: 'short',
+                                                                year: 'numeric',
+                                                                month: 'short',
+                                                                day: 'numeric',
+                                                            }
+                                                        )}
+                                                    </span>
+                                                    {entry.isFreeze && (
+                                                        <span className="detail-freeze-tag">
+                                                            <Snowflake
+                                                                size={12}
+                                                                strokeWidth={1.5}
+                                                                aria-hidden="true"
+                                                            />
+                                                            <span>Freeze</span>
+                                                        </span>
+                                                    )}
+                                                    {isNumeric && !entry.isFreeze && (
+                                                        <span className="detail-value-tag tabular-nums">
+                                                            {entry.value || 0}/{habit.targetValue}{' '}
+                                                            {habit.unit}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                {cleanNote ? (
+                                                    <p className="detail-timeline-note">
+                                                        {cleanNote}
+                                                    </p>
+                                                ) : (
+                                                    <span className="detail-timeline-muted">
+                                                        Check-in logged
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
+                    </section>
 
-                            <div className="form-row">
-                                <div className="form-group">
-                                    <label htmlFor="edit-cat">Category</label>
-                                    <select
-                                        id="edit-cat"
-                                        value={editCat}
-                                        onChange={e => setEditCat(e.target.value)}
-                                    >
-                                        <option value="Career">Career</option>
-                                        <option value="Health">Health</option>
-                                        <option value="Fitness">Fitness</option>
-                                        <option value="Finance">Finance</option>
-                                        <option value="Learning">Learning</option>
-                                        <option value="General">General</option>
-                                    </select>
-                                </div>
+                    <section className="detail-card" aria-label="Day-of-week breakdown">
+                        <AnalyticsChart dayOfWeekStats={habit.dayOfWeekStats || {}} />
+                    </section>
+                </div>
 
-                                <div className="form-group">
-                                    <label htmlFor="edit-freq">Frequency</label>
-                                    <select
-                                        id="edit-freq"
-                                        value={editFreq}
-                                        onChange={e => setEditFreq(e.target.value)}
-                                    >
-                                        <option value="daily">Daily</option>
-                                        <option value="weekdays">Weekdays (Mon-Fri)</option>
-                                        <option value="weekends">Weekends Only</option>
-                                    </select>
-                                </div>
+                {/* Edit Habit Modal */}
+                {isEditOpen && (
+                    <div className="modal-overlay" onClick={() => setIsEditOpen(false)}>
+                        <div
+                            className="modal-card modal-card-wide"
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="edit-habit-title"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="modal-header">
+                                <h3 id="edit-habit-title">Edit habit</h3>
+                                <IconButton
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => setIsEditOpen(false)}
+                                    aria-label="Close edit modal"
+                                >
+                                    <X size={16} strokeWidth={1.5} aria-hidden="true" />
+                                </IconButton>
                             </div>
 
-                            <div className="form-group">
-                                <label>Theme Color</label>
-                                <div className="color-palette">
-                                    {COLOR_PRESETS.map(c => (
+                            <form onSubmit={handleSaveEdit} className="modal-form">
+                                <div className="form-group">
+                                    <label htmlFor="edit-name">Name</label>
+                                    <input
+                                        id="edit-name"
+                                        type="text"
+                                        value={editName}
+                                        onChange={(e) => setEditName(e.target.value)}
+                                        required
+                                    />
+                                </div>
+
+                                <div className="form-group">
+                                    <label htmlFor="edit-desc">Description</label>
+                                    <input
+                                        id="edit-desc"
+                                        type="text"
+                                        value={editDesc}
+                                        onChange={(e) => setEditDesc(e.target.value)}
+                                    />
+                                </div>
+
+                                <div className="form-group">
+                                    <label>Goal type</label>
+                                    <div className="tracking-type-toggle">
                                         <button
                                             type="button"
-                                            key={c}
-                                            className={`color-swatch ${editColor === c ? 'selected' : ''}`}
-                                            style={{ backgroundColor: c }}
-                                            onClick={() => setEditColor(c)}
-                                        />
-                                    ))}
+                                            className={`tracking-type-btn ${
+                                                editTargetType === 'boolean' ? 'active' : ''
+                                            }`}
+                                            onClick={() => setEditTargetType('boolean')}
+                                        >
+                                            <Check size={16} strokeWidth={1.5} aria-hidden="true" />
+                                            <span>Check-off</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className={`tracking-type-btn ${
+                                                editTargetType === 'numeric' ? 'active' : ''
+                                            }`}
+                                            onClick={() => setEditTargetType('numeric')}
+                                        >
+                                            <Hash size={16} strokeWidth={1.5} aria-hidden="true" />
+                                            <span>Numeric target</span>
+                                        </button>
+                                    </div>
                                 </div>
-                            </div>
 
+                                {editTargetType === 'numeric' && (
+                                    <div className="form-row numeric-inputs-row">
+                                        <div className="form-group">
+                                            <label htmlFor="edit-target-val">Daily target</label>
+                                            <input
+                                                id="edit-target-val"
+                                                type="number"
+                                                min="1"
+                                                value={editTargetValue}
+                                                onChange={(e) =>
+                                                    setEditTargetValue(
+                                                        Math.max(
+                                                            1,
+                                                            parseInt(e.target.value, 10) || 1
+                                                        )
+                                                    )
+                                                }
+                                                required
+                                            />
+                                        </div>
+                                        <div className="form-group">
+                                            <label htmlFor="edit-unit">Unit</label>
+                                            <input
+                                                id="edit-unit"
+                                                type="text"
+                                                value={editUnit}
+                                                onChange={(e) => setEditUnit(e.target.value)}
+                                                required
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+
+                                {editTargetType === 'numeric' && (
+                                    <div className="unit-presets-row">
+                                        <span className="unit-presets-label">Presets</span>
+                                        {UNIT_PRESETS.map((u) => (
+                                            <Chip
+                                                key={u}
+                                                selected={editUnit === u}
+                                                onClick={() => setEditUnit(u)}
+                                            >
+                                                {u}
+                                            </Chip>
+                                        ))}
+                                    </div>
+                                )}
+
+                                <div className="form-row">
+                                    <div className="form-group">
+                                        <label htmlFor="edit-cat">Category</label>
+                                        <select
+                                            id="edit-cat"
+                                            value={editCat}
+                                            onChange={(e) => setEditCat(e.target.value)}
+                                        >
+                                            <option value="Career">Career</option>
+                                            <option value="Health">Health</option>
+                                            <option value="Fitness">Fitness</option>
+                                            <option value="Finance">Finance</option>
+                                            <option value="Learning">Learning</option>
+                                            <option value="General">General</option>
+                                        </select>
+                                    </div>
+
+                                    <div className="form-group">
+                                        <label htmlFor="edit-freq">Frequency</label>
+                                        <select
+                                            id="edit-freq"
+                                            value={editFreq}
+                                            onChange={(e) => setEditFreq(e.target.value)}
+                                        >
+                                            <option value="daily">Daily</option>
+                                            <option value="weekdays">Weekdays (Mon–Fri)</option>
+                                            <option value="weekends">Weekends only</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div className="form-group">
+                                    <label>Color</label>
+                                    <div className="color-palette">
+                                        {COLOR_PRESETS.map((c, idx) => (
+                                            <button
+                                                type="button"
+                                                key={c}
+                                                className={`color-swatch color-swatch-${idx} ${
+                                                    editColor === c ? 'selected' : ''
+                                                }`}
+                                                onClick={() => setEditColor(c)}
+                                                aria-label={`Select color ${c}`}
+                                                aria-pressed={editColor === c}
+                                            />
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div className="modal-footer">
+                                    <Button
+                                        variant="secondary"
+                                        size="md"
+                                        onClick={() => setIsEditOpen(false)}
+                                    >
+                                        Cancel
+                                    </Button>
+                                    <Button
+                                        type="submit"
+                                        variant="primary"
+                                        size="md"
+                                        disabled={saving}
+                                    >
+                                        {saving ? 'Saving…' : 'Save changes'}
+                                    </Button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )}
+
+                {/* Delete Confirmation Modal */}
+                {isDeleteOpen && (
+                    <div className="modal-overlay" onClick={() => setIsDeleteOpen(false)}>
+                        <div
+                            className="modal-card delete-modal"
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="delete-habit-title"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="modal-header">
+                                <h3 id="delete-habit-title">Delete habit</h3>
+                                <IconButton
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => setIsDeleteOpen(false)}
+                                    aria-label="Close delete modal"
+                                >
+                                    <X size={16} strokeWidth={1.5} aria-hidden="true" />
+                                </IconButton>
+                            </div>
+                            <div className="modal-body">
+                                <p className="detail-delete-msg">
+                                    Delete <strong>{habit.name}</strong> permanently?
+                                </p>
+                                <p className="detail-delete-sub tabular-nums">
+                                    All streak history, {habit.totalCompletions || 0} logged
+                                    check-ins, and notes will be removed.
+                                </p>
+                            </div>
                             <div className="modal-footer">
-                                <button
-                                    type="button"
-                                    className="btn-secondary"
-                                    onClick={() => setIsEditOpen(false)}
+                                <Button
+                                    variant="secondary"
+                                    size="md"
+                                    onClick={() => setIsDeleteOpen(false)}
                                 >
                                     Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    className="btn-primary"
-                                    disabled={saving}
+                                </Button>
+                                <Button
+                                    variant="danger"
+                                    size="md"
+                                    onClick={handleDeleteHabit}
+                                    disabled={deleting}
                                 >
-                                    {saving ? 'Saving…' : 'Save Changes'}
-                                </button>
+                                    {deleting ? 'Deleting…' : 'Delete habit'}
+                                </Button>
                             </div>
-                        </form>
-                    </div>
-                </div>
-            )}
-
-            {/* Delete Confirmation Modal */}
-            {isDeleteOpen && (
-                <div className="modal-overlay" onClick={() => setIsDeleteOpen(false)}>
-                    <div className="modal-card delete-modal" onClick={e => e.stopPropagation()}>
-                        <div className="modal-header">
-                            <h3>Delete Habit</h3>
-                            <button className="modal-close-btn" onClick={() => setIsDeleteOpen(false)}>✕</button>
-                        </div>
-                        <div className="modal-body">
-                            <p>
-                                Are you sure you want to permanently delete <strong>{habit.name}</strong>?
-                            </p>
-                            <p className="text-danger-sm">
-                                All streak history, {habit.totalCompletions || 0} completion logs, and notes will be permanently lost.
-                            </p>
-                        </div>
-                        <div className="modal-footer">
-                            <button
-                                type="button"
-                                className="btn-secondary"
-                                onClick={() => setIsDeleteOpen(false)}
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                type="button"
-                                className="btn-danger"
-                                onClick={handleDeleteHabit}
-                                disabled={deleting}
-                            >
-                                {deleting ? 'Deleting…' : 'Yes, Delete Habit'}
-                            </button>
                         </div>
                     </div>
-                </div>
-            )}
-        </div>
+                )}
+            </div>
         </AppShell>
     );
 };
