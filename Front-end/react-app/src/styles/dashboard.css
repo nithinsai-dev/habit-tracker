@@ -516,89 +516,7 @@
     color: var(--accent);
 }
 
-/* Modal & Badges Overrides (Sharp 1px border, no shadow/glow/emoji) */
-.modal-overlay {
-    backdrop-filter: none;
-    background-color: rgba(10, 10, 11, 0.72);
-}
-
-.modal-card {
-    background-color: var(--surface);
-    border: var(--border-width) solid var(--border);
-    border-radius: var(--radius-card);
-    box-shadow: none;
-    animation: none;
-}
-
-.modal-header h3 {
-    font-size: var(--text-base);
-    font-weight: var(--weight-semibold);
-    letter-spacing: var(--tracking-tight);
-}
-
-.form-group label {
-    font-size: var(--text-xs);
-    font-weight: var(--weight-medium);
-    color: var(--muted);
-}
-
-.form-group input,
-.form-group select,
-.form-group textarea {
-    border-radius: var(--radius-control);
-    border: var(--border-width) solid var(--border);
-    background-color: var(--bg);
-    color: var(--text);
-    font-size: var(--text-sm);
-    box-shadow: none;
-}
-
-.form-group input:focus:not(:focus-visible),
-.form-group select:focus:not(:focus-visible),
-.form-group textarea:focus:not(:focus-visible) {
-    outline: none;
-    border-color: var(--accent);
-    box-shadow: none;
-}
-
-.tracking-type-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-    border-radius: var(--radius-control);
-    border: var(--border-width) solid var(--border);
-    background-color: var(--bg);
-    color: var(--muted);
-    font-size: var(--text-xs);
-    font-weight: var(--weight-medium);
-}
-
-.tracking-type-btn.active {
-    border-color: var(--accent);
-    background-color: var(--accent-subtle);
-    color: var(--text);
-}
-
-.color-swatch {
-    width: 24px;
-    height: 24px;
-    border-radius: var(--radius-control);
-    border: var(--border-width) solid var(--border);
-    box-shadow: none;
-}
-
-.color-swatch:hover {
-    transform: none;
-    border-color: var(--text);
-}
-
-.color-swatch.selected {
-    outline: 2px solid var(--text);
-    outline-offset: 2px;
-    box-shadow: none;
-}
-
+/* Color Swatch Presets */
 .color-swatch-0 { background-color: #3ECF8E; }
 .color-swatch-1 { background-color: #8b7cff; }
 .color-swatch-2 { background-color: #22d3ee; }
@@ -654,8 +572,6 @@
 .badge-unlocked {
     border-color: var(--accent);
     background-color: var(--surface);
-    background-image: none;
-    box-shadow: none;
 }
 
 .badge-locked {

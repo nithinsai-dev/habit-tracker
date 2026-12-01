@@ -1,5 +1,12 @@
 import { useState, useCallback } from 'react';
+import { AlertCircle, Check, Info, X } from 'lucide-react';
 import { ToastContext } from '../context/ToastContext.js';
+
+function getToastIcon(type) {
+    if (type === 'success') return <Check size={14} strokeWidth={1.5} aria-hidden="true" />;
+    if (type === 'error') return <AlertCircle size={14} strokeWidth={1.5} aria-hidden="true" />;
+    return <Info size={14} strokeWidth={1.5} aria-hidden="true" />;
+}
 
 export const ToastProvider = ({ children }) => {
     const [toasts, setToasts] = useState([]);
@@ -26,17 +33,21 @@ export const ToastProvider = ({ children }) => {
     return (
         <ToastContext.Provider value={toast}>
             {children}
-            <div className="toast-container">
+            <div className="toast-container" role="status" aria-live="polite" aria-atomic="true">
                 {toasts.map((t) => (
-                    <div
-                        key={t.id}
-                        className={`toast-item toast-${t.type}`}
-                        onClick={() => removeToast(t.id)}
-                    >
-                        <span className="toast-icon">
-                            {t.type === 'success' ? '✓' : t.type === 'error' ? '✕' : 'ℹ'}
+                    <div key={t.id} className={`toast-item toast-${t.type}`}>
+                        <span className="toast-icon" aria-hidden="true">
+                            {getToastIcon(t.type)}
                         </span>
                         <span className="toast-message">{t.message}</span>
+                        <button
+                            type="button"
+                            className="toast-close"
+                            onClick={() => removeToast(t.id)}
+                            aria-label="Dismiss notification"
+                        >
+                            <X size={14} strokeWidth={1.5} aria-hidden="true" />
+                        </button>
                     </div>
                 ))}
             </div>
