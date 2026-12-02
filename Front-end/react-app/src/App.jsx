@@ -30,7 +30,7 @@ function App() {
         />
         <Route
           path="/habits/:id"
-          element={token ? <HabitDetail /> : <Navigate to="/login" replace />}
+          element={token ? <HabitDetail setToken={setToken} /> : <Navigate to="/login" replace />}
         />
         <Route
           path="/"

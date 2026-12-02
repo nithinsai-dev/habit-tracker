@@ -1,48 +1,49 @@
-import { useNavigate } from 'react-router-dom';
-import confetti from 'canvas-confetti';
+import { Link } from 'react-router-dom';
+import { Check, Flame, Minus, Plus } from 'lucide-react';
+import IconButton from './ui/IconButton.jsx';
+import Row from './ui/Row.jsx';
+import { formatStrengthLevel } from '../utils/habitDisplay.js';
 
-const CATEGORY_STYLES = {
-    Career: { bg: 'rgba(139, 124, 255, 0.18)', color: '#a89bff' },
-    Health: { bg: 'rgba(34, 211, 238, 0.18)', color: '#22d3ee' },
-    Fitness: { bg: 'rgba(251, 146, 60, 0.18)', color: '#fb923c' },
-    Finance: { bg: 'rgba(52, 211, 153, 0.18)', color: '#34d399' },
-    Learning: { bg: 'rgba(244, 114, 182, 0.18)', color: '#f472b6' },
-    General: { bg: 'rgba(154, 154, 168, 0.18)', color: '#9a9aa8' },
+const CATEGORY_CLASS_MAP = {
+    Career: 'career',
+    Health: 'health',
+    Fitness: 'fitness',
+    Finance: 'finance',
+    Learning: 'learning',
+    General: 'general',
 };
 
-function MiniStreakGrid({ last7Days = [], color }) {
+function MiniStreakGrid({ last7Days = [] }) {
     return (
-        <div className="mini-streak-container">
-            <span className="mini-streak-label">Last 7 days</span>
-            <div className="mini-streak-grid">
-                {last7Days.map((day, idx) => {
-                    const isRestDay = day.isScheduled === false;
-                    let title = `${day.dateStr}: ${day.completed ? 'Completed' : (isRestDay ? 'Rest Day' : 'Missed')}`;
-                    if (day.isFreeze) title += ' (Freeze)';
+        <div className="habit-mini-strip" aria-label="Last 7 days">
+            {last7Days.map((day, idx) => {
+                const isRestDay = day.isScheduled === false;
+                let statusText = 'Missed';
+                if (day.completed) {
+                    statusText = day.isFreeze ? 'Frozen' : 'Completed';
+                } else if (isRestDay) {
+                    statusText = 'Rest day';
+                }
 
-                    let cellClass = 'mini-cell';
-                    if (day.completed) cellClass += ' filled';
-                    else if (isRestDay) cellClass += ' rest-day';
+                const title = `${day.dateStr}: ${statusText}`;
 
-                    return (
-                        <div
-                            key={idx}
-                            title={title}
-                            className={cellClass}
-                            style={day.completed ? { backgroundColor: color || 'var(--accent)' } : {}}
-                        />
-                    );
-                })}
-            </div>
+                let cellClass = 'mini-strip-cell';
+                if (day.completed) {
+                    cellClass += day.isFreeze ? ' mini-strip-cell-freeze' : ' mini-strip-cell-filled';
+                } else if (isRestDay) {
+                    cellClass += ' mini-strip-cell-rest';
+                }
+
+                return <span key={day.dateStr || idx} title={title} className={cellClass} />;
+            })}
         </div>
     );
 }
 
 function Habit({ habit, onToggle, onProgress, isToggling }) {
-    const navigate = useNavigate();
     const category = habit.category || 'General';
-    const catStyle = CATEGORY_STYLES[category] || CATEGORY_STYLES.General;
-    const accentColor = habit.color || catStyle.color;
+    const categoryKey = CATEGORY_CLASS_MAP[category] || 'general';
+    const strengthLabel = formatStrengthLevel(habit.strengthLevel);
 
     const isNumeric = habit.targetType === 'numeric';
     const targetVal = habit.targetValue || 1;
@@ -50,160 +51,106 @@ function Habit({ habit, onToggle, onProgress, isToggling }) {
     const isDone = habit.isCompletedToday || (isNumeric && currentVal >= targetVal);
     const unit = habit.unit || (isNumeric ? 'times' : '');
 
-    const handleToggleClick = (e) => {
-        e.stopPropagation();
-        if (isToggling) return;
-
-        if (!isDone) {
-            try {
-                confetti({
-                    particleCount: 50,
-                    spread: 60,
-                    origin: { y: 0.8 },
-                    colors: [accentColor, '#34d399', '#f59e0b', '#ec4899']
-                });
-            } catch {
-                // Ignore confetti error
-            }
-        }
-
-        onToggle(habit._id);
-    };
-
-    const handleStep = (e, delta) => {
-        e.stopPropagation();
-        if (isToggling || !onProgress) return;
-
-        const nextVal = Math.max(0, currentVal + delta);
-        if (nextVal >= targetVal && currentVal < targetVal) {
-            try {
-                confetti({
-                    particleCount: 55,
-                    spread: 65,
-                    origin: { y: 0.8 },
-                    colors: [accentColor, '#34d399', '#fbbf24']
-                });
-            } catch {
-                // Ignore confetti error
-            }
-        }
-
-        onProgress(habit._id, delta);
-    };
-
-    const numericPercent = isNumeric
-        ? Math.min(100, Math.round((currentVal / targetVal) * 100))
-        : (isDone ? 100 : 0);
-
     return (
-        <div
-            className={`habit-card ${isDone ? 'habit-card-completed' : ''}`}
-            onClick={() => navigate(`/habits/${habit._id}`)}
-            style={{ '--habit-accent': accentColor }}
-        >
-            <div className="habit-card-top">
-                <div className="habit-card-meta">
-                    <span
-                        className="category-pill"
-                        style={{ background: catStyle.bg, color: catStyle.color }}
-                    >
-                        {category}
-                    </span>
-                    {habit.frequency && habit.frequency !== 'daily' && (
-                        <span className="frequency-pill">{habit.frequency}</span>
-                    )}
-                    {habit.strengthLevel && (
-                        <span className="strength-pill" title={`Habit Strength: ${habit.habitStrength || 0}%`}>
-                            {habit.strengthLevel}
-                        </span>
-                    )}
+        <Row className={isDone ? 'habit-row habit-row-done' : 'habit-row'}>
+            <div className="habit-row-left">
+                <span
+                    className={`habit-cat-dot habit-cat-dot-${categoryKey}`}
+                    aria-hidden="true"
+                />
+                <div className="habit-row-info">
+                    <Link to={`/habits/${habit._id}`} className="habit-row-link">
+                        <span className="habit-row-title">{habit.name}</span>
+                    </Link>
+                    <div className="habit-row-meta">
+                        <span>{category}</span>
+                        {habit.frequency && habit.frequency !== 'daily' && (
+                            <>
+                                <span className="meta-sep" aria-hidden="true">·</span>
+                                <span className="meta-cap">{habit.frequency}</span>
+                            </>
+                        )}
+                        {strengthLabel && (
+                            <>
+                                <span className="meta-sep" aria-hidden="true">·</span>
+                                <span>{strengthLabel}</span>
+                            </>
+                        )}
+                        {isNumeric && (
+                            <>
+                                <span className="meta-sep" aria-hidden="true">·</span>
+                                <span className="tabular-nums">
+                                    {currentVal}/{targetVal} {unit}
+                                </span>
+                            </>
+                        )}
+                    </div>
                 </div>
+            </div>
+
+            <div className="habit-row-right">
+                <span
+                    className="habit-row-streak tabular-nums"
+                    title={
+                        habit.bestStreak > 0
+                            ? `Current streak: ${habit.streak || 0}d (Best: ${habit.bestStreak}d)`
+                            : `Current streak: ${habit.streak || 0}d`
+                    }
+                >
+                    <Flame size={16} strokeWidth={1.5} aria-hidden="true" />
+                    <span>{habit.streak || 0}d</span>
+                </span>
+
+                <MiniStreakGrid last7Days={habit.last7Days || []} />
 
                 {!isNumeric ? (
-                    <button
-                        type="button"
-                        className={`check-btn ${isDone ? 'check-btn-done' : ''}`}
-                        onClick={handleToggleClick}
+                    <IconButton
+                        size="sm"
+                        className={isDone ? 'habit-check-btn habit-check-btn-done' : 'habit-check-btn'}
+                        onClick={() => onToggle(habit._id)}
                         disabled={isToggling}
-                        title={isDone ? "Click to undo completion" : "Click to mark done for today"}
-                        aria-label={isDone ? "Mark habit as incomplete" : "Mark habit as complete"}
+                        title={isDone ? 'Mark as incomplete' : 'Mark complete for today'}
+                        aria-label={
+                            isDone
+                                ? `Mark ${habit.name} as incomplete`
+                                : `Mark ${habit.name} as complete`
+                        }
+                        aria-pressed={isDone}
                     >
                         {isDone ? (
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                <polyline points="20 6 9 17 4 12" />
-                            </svg>
+                            <Check size={16} strokeWidth={1.5} aria-hidden="true" />
                         ) : (
-                            <span className="check-btn-empty" />
+                            <span className="habit-check-empty" aria-hidden="true" />
                         )}
-                    </button>
+                    </IconButton>
                 ) : (
-                    <div className="numeric-stepper-control" onClick={e => e.stopPropagation()}>
-                        <button
-                            type="button"
-                            className="step-btn step-minus"
-                            onClick={(e) => handleStep(e, -1)}
+                    <div className="habit-stepper" role="group" aria-label={`${habit.name} progress`}>
+                        <IconButton
+                            size="sm"
+                            onClick={() => onProgress(habit._id, -1)}
                             disabled={isToggling || currentVal <= 0}
                             title="Decrease count"
+                            aria-label={`Decrease ${habit.name}`}
                         >
-                            −
-                        </button>
-                        <span className="step-display">
-                            <strong>{currentVal}</strong> / {targetVal}
+                            <Minus size={16} strokeWidth={1.5} aria-hidden="true" />
+                        </IconButton>
+                        <span className="habit-stepper-val tabular-nums">
+                            {currentVal}/{targetVal}
                         </span>
-                        <button
-                            type="button"
-                            className="step-btn step-plus"
-                            onClick={(e) => handleStep(e, 1)}
+                        <IconButton
+                            size="sm"
+                            className={isDone ? 'habit-step-done' : ''}
+                            onClick={() => onProgress(habit._id, 1)}
                             disabled={isToggling}
                             title="Increase count"
-                            style={{ backgroundColor: accentColor }}
+                            aria-label={`Increase ${habit.name}`}
                         >
-                            +
-                        </button>
+                            <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+                        </IconButton>
                     </div>
                 )}
             </div>
-
-            <div className="habit-card-body">
-                <h3 className="habit-title">{habit.name}</h3>
-                {habit.description && (
-                    <p className="habit-desc">{habit.description}</p>
-                )}
-
-                {isNumeric && (
-                    <div className="numeric-progress-wrap">
-                        <div className="numeric-progress-meta">
-                            <span className="numeric-unit-label">{unit}</span>
-                            <span className="numeric-percent">{numericPercent}%</span>
-                        </div>
-                        <div className="numeric-track">
-                            <div
-                                className="numeric-fill"
-                                style={{ width: `${numericPercent}%`, backgroundColor: accentColor }}
-                            />
-                        </div>
-                    </div>
-                )}
-            </div>
-
-            <div className="habit-card-footer">
-                <div className="streak-stats">
-                    <span className="streak-badge-active" title="Current consecutive streak">
-                        🔥 {habit.streak || 0} {habit.streak === 1 ? 'day' : 'days'}
-                    </span>
-                    {(habit.bestStreak > 0) && (
-                        <span className="streak-badge-best" title="Best streak ever">
-                            🏆 Best: {habit.bestStreak}
-                        </span>
-                    )}
-                </div>
-
-                <MiniStreakGrid
-                    last7Days={habit.last7Days || []}
-                    color={accentColor}
-                />
-            </div>
-        </div>
+        </Row>
     );
 }
 

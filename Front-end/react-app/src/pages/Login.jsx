@@ -1,7 +1,9 @@
-import { useState } from "react";
-import api from "../api/axios.js";
-import { useNavigate, Link } from "react-router-dom";
-import useToast from "../hooks/useToast.js";
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import api from '../api/axios.js';
+import AuthLayout from '../components/AuthLayout.jsx';
+import Button from '../components/ui/Button.jsx';
+import useToast from '../hooks/useToast.js';
 
 function Login({ setToken }) {
     const [email, setEmail] = useState('');
@@ -16,7 +18,7 @@ function Login({ setToken }) {
         setError('');
 
         if (!email.trim() || !password) {
-            setError('Please enter both email and password.');
+            setError('Enter both your email and password.');
             return;
         }
 
@@ -24,7 +26,7 @@ function Login({ setToken }) {
         try {
             const res = await api.post('/api/auth/login', {
                 email: email.trim(),
-                password
+                password,
             });
 
             localStorage.setItem('token', res.data.token);
@@ -32,10 +34,10 @@ function Login({ setToken }) {
                 localStorage.setItem('userEmail', res.data.email);
             }
             setToken(res.data.token);
-            toast.success("Welcome back! 👋");
+            toast.success('Signed in');
             navigate('/');
         } catch (err) {
-            const msg = err.response?.data?.message || 'Login failed. Please check your credentials.';
+            const msg = err.response?.data?.message || 'Sign in failed. Check your credentials.';
             setError(msg);
             toast.error(msg);
         } finally {
@@ -44,56 +46,58 @@ function Login({ setToken }) {
     };
 
     return (
-        <div className="auth-wrapper">
-            <div className="auth-container">
-                <div className="auth-header">
-                    <div className="brand-badge">🔥 HabitFlow</div>
-                    <h1>Welcome Back</h1>
-                    <p className="auth-sub">Track consistency and build lasting daily streaks</p>
+        <AuthLayout
+            title="Sign in"
+            subtitle="Continue tracking your daily habits."
+            error={error}
+            footer={
+                <p className="auth-footer-copy">
+                    No account?{' '}
+                    <Link to="/register" className="auth-text-link">
+                        Create one
+                    </Link>
+                </p>
+            }
+        >
+            <form onSubmit={handleLogin} className="auth-form-fields">
+                <div className="form-group">
+                    <label htmlFor="login-email">Email</label>
+                    <input
+                        id="login-email"
+                        value={email}
+                        type="email"
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        autoComplete="email"
+                        required
+                        autoFocus
+                    />
                 </div>
 
-                {error && <div className="err-banner">{error}</div>}
+                <div className="form-group">
+                    <label htmlFor="login-password">Password</label>
+                    <input
+                        id="login-password"
+                        value={password}
+                        type="password"
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Enter password"
+                        autoComplete="current-password"
+                        required
+                    />
+                </div>
 
-                <form onSubmit={handleLogin} className="auth-form">
-                    <div className="form-group">
-                        <label htmlFor="login-email">Email Address</label>
-                        <input
-                            id="login-email"
-                            value={email}
-                            type="email"
-                            onChange={e => setEmail(e.target.value)}
-                            placeholder="name@example.com"
-                            required
-                            autoFocus
-                        />
-                    </div>
-
-                    <div className="form-group">
-                        <label htmlFor="login-password">Password</label>
-                        <input
-                            id="login-password"
-                            value={password}
-                            type="password"
-                            onChange={e => setPassword(e.target.value)}
-                            placeholder="Enter your password"
-                            required
-                        />
-                    </div>
-
-                    <button
-                        type="submit"
-                        className="btn-primary auth-submit"
-                        disabled={loading}
-                    >
-                        {loading ? 'Signing in…' : 'Sign In'}
-                    </button>
-                </form>
-
-                <p className="auth-footer-text">
-                    Don't have an account? <Link to="/register" className="auth-link">Create one</Link>
-                </p>
-            </div>
-        </div>
+                <Button
+                    type="submit"
+                    variant="primary"
+                    size="md"
+                    className="auth-submit-btn"
+                    disabled={loading}
+                >
+                    {loading ? 'Signing in…' : 'Sign in'}
+                </Button>
+            </form>
+        </AuthLayout>
     );
 }
 
