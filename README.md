@@ -1,22 +1,22 @@
 # HabitFlow — Full-Stack Habit Tracker
 
-A modern, gamified habit tracking application built with the **MERN** stack (MongoDB, Express, React, Node.js). Track your daily habits, build unbreakable streaks, and visualize your consistency with interactive **GitHub-style contribution heatmaps**.
+A modern, full-stack habit tracking application built with the **MERN** stack (MongoDB, Express, React, Node.js) and deployed on **Vercel + MongoDB Atlas**. Track daily, weekday, or weekend habits, protect streaks with monthly freezes, and visualize consistency with interactive **52-week GitHub-style streak grids**.
 
-**Live link:** [Watch on YouTube](https://youtu.be/unIG7MLNmmE)
+- **Live App:** [habit-tracker-tau-self.vercel.app](https://habit-tracker-tau-self.vercel.app/)
+- **Demo Video:** [Watch on YouTube](https://youtu.be/unIG7MLNmmE)
 
 ---
 
 ## Key Features
 
-- **1-Click Instant Check-In & Undo**: Complete habits directly from the dashboard card with confetti celebration animations and full undo support.
-- **Hardened Authentication**: Strict email validation, password security checks, safe credentials handling (zero plaintext logging), and protected routes.
-- **Robust Streak Engine**: Calendar-day date math (`YYYY-MM-DD`) that never breaks across timezones or Daylight Saving Time (DST). Computes active streaks and tracks all-time personal records (`bestStreak`).
-- **Dynamic Dashboard Analytics**: Real-time progress bar, daily completion percentages, active streak highlights, and lifetime check-in metrics.
-- **Category & Color Personalization**: Categorize habits (Career, Health, Fitness, Finance, Learning, General) and assign custom theme colors to customize your heatmaps.
-- **Search & Category Filters**: Instant debounce search and quick filter pills to organize your habit dashboard.
-- **Toast Notification System**: Modern, non-intrusive toast notifications for check-ins, edits, and errors (no native browser alerts).
-- **Dark & Light Mode**: Fluid, persistent theme toggle with customized obsidian and light surface tokens.
-- **Interactive GitHub-Style Heatmap**: 52-week contribution grid with hover tooltips, date inspection, and personal reflection note logs.
+- **52-Week GitHub-Style Streak Grid**: Interactive yearly contribution heatmap on every habit detail page (plus a combined all-habits activity map on the **Insights** tab) — click any day to backfill missed check-ins, log numeric counts, or edit reflection notes.
+- **Today-First Dashboard & 7-Day Week Strip**: Daily SVG progress ring, active and all-time best streak stats, and an interactive 7-day strip to view or backfill recent days in one click.
+- **Boolean & Numeric Habits**: Track simple check-offs or numeric targets (glasses, pages, minutes, steps) with inline progress rings and `+` / `-` steppers.
+- **Routine Grouping & Quick-Start Templates**: Group habits by **Morning / Afternoon / Evening / Anytime** (or switch to a flat list), with 1-click starter templates for new accounts.
+- **Forgiving Streaks & Monthly Freezes**: Frequency-aware streak math (`daily`, `weekdays`, `weekends`) with timezone-safe `YYYY-MM-DD` date handling, 60-day **Habit Strength** scores, and 2 monthly **Streak Freezes** with a 1-click dashboard banner when a streak is at risk.
+- **Insights & Achievements**: Dedicated **Insights** tab powered by `/api/habits/analytics` (all-habits yearly heatmap, 30-day perfect days, weekday consistency breakdown, 6-month trend, and category focus) plus unlockable milestone badges.
+- **Instant Check-In, Undo Toasts & Curated Themes**: Optimistic UI updates with 5-second Undo toasts, curated per-habit accent colors, archive/restore support, and crisp dark & light modes.
+- **Hardened Authentication & API**: Bcrypt password hashing, JWT auth, rate-limited auth routes, strict input validation, and same-origin production routing.
 
 ---
 
@@ -26,86 +26,85 @@ A modern, gamified habit tracking application built with the **MERN** stack (Mon
 
 - **Framework**: React 19 + Vite
 - **Routing**: React Router DOM v7
-- **HTTP Client**: Axios with centralized base URL configuration and 401 interceptors
-- **Styling**: Modern CSS Custom Properties Design System + Tailwind CSS v4
-- **Micro-Interactions**: Canvas-Confetti
+- **HTTP Client**: Axios with timezone-aware `today` interceptor and 401 handling
+- **Styling**: Custom CSS Design System (`DESIGN.md` — CSS Custom Properties + `color-mix()`)
+- **Icons & Motion**: Lucide React + Canvas Confetti (respecting `prefers-reduced-motion`)
 
-### Backend
+### Backend & Deployment
 
 - **Runtime**: Node.js (ES Modules)
-- **Framework**: Express.js
-- **Database**: MongoDB with Mongoose ODM
-- **Authentication**: JWT (JSON Web Tokens) + BcryptJS password hashing
-- **Security**: CORS, sanitized inputs, and structured error handling
+- **Framework**: Express.js v5
+- **Database**: MongoDB Atlas with Mongoose ODM (serverless connection caching)
+- **Authentication**: JWT (`jsonwebtoken`) + `bcryptjs`
+- **Hosting**: Vercel Services (Frontend SPA + Express API under one domain via `vercel.json`)
 
 ---
 
-## Getting Started
+## Getting Started Locally
 
 ### Prerequisites
 
 - **Node.js** (v18 or newer recommended)
-- **MongoDB** (Local instance running on `mongodb://localhost:27017` or MongoDB Atlas URI)
+- **MongoDB** (local instance at `mongodb://localhost:27017` or a MongoDB Atlas URI)
 
----
-
-### Backend Setup
-
-1. Open a terminal and navigate to `Back-end`:
-
-   ```bash
-   cd Back-end
-   npm install
-   ```
-
-2. Verify or create your `.env` file in `Back-end/`:
-
-   ```env
-   MONGO_URL=mongodb://localhost:27017/habittracker
-   JWT_SECRET=your_super_secret_jwt_key
-   PORT=3000
-   ```
-
-3. Start the backend server:
-   ```bash
-   npm run dev
-   ```
-   _The server will start on `http://localhost:3000`._
-
----
-
-### Frontend Setup
-
-1. Open a second terminal and navigate to `Front-end/react-app`:
-
-   ```bash
-   cd Front-end/react-app
-   npm install
-   ```
-
-2. (Optional) Create a `.env` file in `Front-end/react-app/`:
-
-   ```env
-   VITE_API_URL=http://localhost:3000
-   ```
-
-3. Start the Vite dev server:
-   ```bash
-   npm run dev
-   ```
-   _The application will open on `http://localhost:5173`._
-
----
-
-### Convenient Root Scripts
-
-From the repository root, you can also run:
+### 1. Backend Setup
 
 ```bash
-npm run dev:backend       # Starts backend with nodemon
-npm run dev:frontend      # Starts frontend Vite dev server
-npm run build:frontend    # Creates production bundle
+cd Back-end
+npm install
 ```
+
+Create `Back-end/.env`:
+
+```env
+MONGO_URL=mongodb://localhost:27017/habittracker
+JWT_SECRET=your_super_secret_jwt_key
+PORT=3000
+```
+
+Start the backend server:
+
+```bash
+npm run dev
+```
+
+*Runs on `http://localhost:3000`.*
+
+### 2. Frontend Setup
+
+```bash
+cd Front-end/react-app
+npm install
+npm run dev
+```
+
+*Runs on `http://localhost:5173` (automatically connects to `http://localhost:3000` in dev and same-origin `/api/*` in production).*
+
+---
+
+## Useful Scripts
+
+From the repository root:
+
+```bash
+npm run dev:backend                     # Start backend with nodemon
+npm run dev:frontend                    # Start frontend Vite dev server
+npm run build:frontend                  # Build production frontend bundle
+npm test --prefix Back-end              # Run backend streak & regression tests
+npm run lint --prefix Front-end/react-app  # Lint frontend code
+```
+
+---
+
+## Deployment (Vercel + MongoDB Atlas)
+
+This repo includes a root [vercel.json](./vercel.json) that deploys both `Front-end/react-app` and `Back-end` together via Vercel Services.
+
+Set these environment variables in your Vercel project settings:
+
+- `MONGO_URL` — Your MongoDB Atlas connection string (`mongodb+srv://...`)
+- `JWT_SECRET` — A strong random 64-character secret
+- `NODE_ENV` — `production`
 
 ---
 
