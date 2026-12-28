@@ -1,10 +1,12 @@
-import { useState, useMemo, useEffect } from 'react';
-import { Calendar, Check, Snowflake, X } from 'lucide-react';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { Calendar, Check, Pencil, Snowflake, Trash2, X } from 'lucide-react';
 import Button from './ui/Button.jsx';
 import IconButton from './ui/IconButton.jsx';
 import { formatEntryNote } from '../utils/habitDisplay.js';
+import { formatDateStr, getLocalTodayStr, parseLocalDateStr } from '../utils/dateUtils.js';
+import { resolveHabitColor } from '../utils/habitColors.js';
 
-function getHeatmapLevel(entry, isNumeric, targetValue) {
+function getHabitHeatmapLevel(entry, isNumeric, targetValue) {
     if (!entry) return 0;
     if (entry.isFreeze) return 2;
     if (!isNumeric) return 5;
@@ -18,48 +20,78 @@ function getHeatmapLevel(entry, isNumeric, targetValue) {
     return 1;
 }
 
+function getGlobalHeatmapLevel(count, maxDaily) {
+    if (!count || count <= 0) return 0;
+    const denom = Math.max(maxDaily, 4);
+    const ratio = count / denom;
+    if (ratio >= 0.85) return 5;
+    if (ratio >= 0.6) return 4;
+    if (ratio >= 0.35) return 3;
+    if (ratio >= 0.15) return 2;
+    return 1;
+}
+
 const ContributionGrid = ({
+    mode = 'habit',
     entries = [],
-    onComplete,
+    dailyTotals = {},
+    color = '#3ECF8E',
+    onToggleDate,
+    onUpdateProgress,
+    onSaveNote,
     frequency = 'daily',
     targetType = 'boolean',
     targetValue = 1,
     unit = '',
+    busy = false,
 }) => {
     const [selectedDay, setSelectedDay] = useState(null);
     const [noteInput, setNoteInput] = useState('');
+    const [valueInput, setValueInput] = useState(1);
     const [inspectedDay, setInspectedDay] = useState(null);
+    const scrollContainerRef = useRef(null);
 
-    const isNumeric = targetType === 'numeric';
-    const today = useMemo(() => new Date(), []);
-    const year = today.getFullYear();
+    // On narrow/mobile screens where the 52-week grid scrolls horizontally, start scrolled to the latest weeks
+    useEffect(() => {
+        const el = scrollContainerRef.current;
+        if (el && el.scrollWidth > el.clientWidth) {
+            el.scrollLeft = el.scrollWidth;
+        }
+    }, []);
 
-    // Map of 'YYYY-MM-DD' => entry
+    const isGlobal = mode === 'global';
+    const isNumeric = !isGlobal && targetType === 'numeric';
+    const accentColor = resolveHabitColor(color);
+
+    // Derive today freshly so midnight rollover stays accurate across renders
+    const todayStr = getLocalTodayStr();
+    const todayDate = useMemo(() => parseLocalDateStr(todayStr), [todayStr]);
+    const year = todayDate.getFullYear();
+
+    // Map of 'YYYY-MM-DD' => entry (for habit mode)
     const entryMap = useMemo(() => {
         const map = new Map();
+        if (isGlobal) return map;
         entries.forEach((e) => {
             if (!e) return;
-            let dStr = e.dateStr;
-            if (!dStr && e.date) {
-                const d = new Date(e.date);
-                if (!isNaN(d.getTime())) {
-                    const y = d.getFullYear();
-                    const m = String(d.getMonth() + 1).padStart(2, '0');
-                    const dayNum = String(d.getDate()).padStart(2, '0');
-                    dStr = `${y}-${m}-${dayNum}`;
-                }
-            }
+            const dStr = e.dateStr || (e.date ? formatDateStr(e.date) : '');
             if (dStr) {
                 map.set(dStr, e);
             }
         });
         return map;
-    }, [entries]);
+    }, [entries, isGlobal]);
 
-    // Build week columns (Sunday -> Saturday) for the current year
+    const maxGlobalDaily = useMemo(() => {
+        if (!isGlobal) return 1;
+        const vals = Object.values(dailyTotals || {});
+        return vals.length > 0 ? Math.max(...vals, 1) : 1;
+    }, [dailyTotals, isGlobal]);
+
+    // Build 52/53 week columns (Sunday -> Saturday) for the current year (GitHub-style layout)
     const weeks = useMemo(() => {
-        const yearStart = new Date(year, 0, 1);
-        const yearEnd = new Date(year, 11, 31);
+        const yearStart = new Date(year, 0, 1, 12, 0, 0);
+        const yearEnd = new Date(year, 11, 31, 12, 0, 0);
 
         const startDate = new Date(yearStart);
         startDate.setDate(yearStart.getDate() - yearStart.getDay());
@@ -69,19 +101,14 @@ const ContributionGrid = ({
 
         const dayList = [];
         const current = new Date(startDate);
-        const todayMid = new Date(today.getFullYear(), today.getMonth(), today.getDate());
 
         while (current <= endDate) {
             const d = new Date(current);
-            const curMid = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-
-            const y = d.getFullYear();
-            const m = String(d.getMonth() + 1).padStart(2, '0');
-            const dayNum = String(d.getDate()).padStart(2, '0');
-            const dateStr = `${y}-${m}-${dayNum}`;
+            const dateStr = formatDateStr(d);
             const dayOfWeek = d.getDay();
 
             const isScheduled =
+                isGlobal ||
                 !frequency ||
                 frequency === 'daily' ||
                 (frequency === 'weekdays' && dayOfWeek >= 1 && dayOfWeek <= 5) ||
@@ -91,8 +118,8 @@ const ContributionGrid = ({
                 date: d,
                 dateStr,
                 inYear: d.getFullYear() === year,
-                isToday: curMid.getTime() === todayMid.getTime(),
-                isFuture: curMid.getTime() > todayMid.getTime(),
+                isToday: dateStr === todayStr,
+                isFuture: dateStr > todayStr,
                 isScheduled,
             });
 
@@ -112,7 +139,7 @@ const ContributionGrid = ({
         }
 
         return weekColumns;
-    }, [year, today, frequency]);
+    }, [year, todayStr, frequency, isGlobal]);
 
     useEffect(() => {
         if (!selectedDay) return;
@@ -123,17 +150,24 @@ const ContributionGrid = ({
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [selectedDay]);
 
-    const formatCellStatus = (day, entry) => {
+    const formatCellStatus = (day) => {
         const formattedDate = day.date.toLocaleDateString(undefined, {
             month: 'short',
             day: 'numeric',
             year: 'numeric',
         });
 
+        if (isGlobal) {
+            if (day.isFuture) return `${formattedDate}: Upcoming`;
+            const count = dailyTotals?.[day.dateStr] || 0;
+            return `${formattedDate}: ${count} ${count === 1 ? 'habit completed' : 'habits completed'}`;
+        }
+
+        const entry = entryMap.get(day.dateStr);
         if (entry) {
             const cleanNote = formatEntryNote(entry.note);
             if (entry.isFreeze) {
-                return `${formattedDate}: 1 freeze${cleanNote ? ` (${cleanNote})` : ''}`;
+                return `${formattedDate}: Streak frozen${cleanNote ? ` (${cleanNote})` : ''}`;
             }
             if (isNumeric) {
                 const count = entry.value || 0;
@@ -142,7 +176,7 @@ const ContributionGrid = ({
                     cleanNote ? ` — ${cleanNote}` : ''
                 }`;
             }
-            return `${formattedDate}: 1 check-in${cleanNote ? ` — ${cleanNote}` : ''}`;
+            return `${formattedDate}: Completed${cleanNote ? ` — ${cleanNote}` : ''}`;
         }
 
         if (day.isFuture) return `${formattedDate}: Upcoming`;
@@ -151,30 +185,51 @@ const ContributionGrid = ({
     };
 
     const handleCellClick = (day) => {
-        if (!day.inYear || day.isFuture) return;
+        if (isGlobal || !day.inYear || day.isFuture) return;
         const entry = entryMap.get(day.dateStr);
         setSelectedDay(day);
         setNoteInput(formatEntryNote(entry?.note || ''));
+        setValueInput(entry ? (entry.value ?? targetValue) : targetValue);
     };
 
-    const handleSaveNote = () => {
-        if (onComplete && selectedDay) {
-            onComplete(noteInput, selectedDay.date);
+    const handleBackfillOrUpdate = async (e) => {
+        e.preventDefault();
+        if (!selectedDay || busy) return;
+
+        const existing = entryMap.get(selectedDay.dateStr);
+
+        if (isNumeric && onUpdateProgress) {
+            await onUpdateProgress(selectedDay.dateStr, Math.max(0, Number(valueInput) || 0), noteInput);
+        } else if (existing && onSaveNote) {
+            await onSaveNote(selectedDay.dateStr, noteInput);
+        } else if (!existing && onToggleDate) {
+            await onToggleDate(selectedDay.dateStr, noteInput);
+        }
+        setSelectedDay(null);
+    };
+
+    const handleRemoveEntry = async () => {
+        if (!selectedDay || busy) return;
+        if (isNumeric && onUpdateProgress) {
+            await onUpdateProgress(selectedDay.dateStr, 0, '');
+        } else if (onToggleDate) {
+            await onToggleDate(selectedDay.dateStr, '');
         }
         setSelectedDay(null);
     };
 
     const dayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const selectedEntry = selectedDay ? entryMap.get(selectedDay.dateStr) : null;
-    const selectedCleanNote = formatEntryNote(selectedEntry?.note || '');
 
     return (
-        <div className="heatmap-container">
+        <div className="heatmap-container" style={{ '--habit-accent': accentColor }}>
             <div className="heatmap-top-bar">
                 <div className="heatmap-status-readout tabular-nums" aria-live="polite">
                     {inspectedDay
-                        ? formatCellStatus(inspectedDay, entryMap.get(inspectedDay.dateStr))
-                        : `${year} activity · select or focus a day to inspect`}
+                        ? formatCellStatus(inspectedDay)
+                        : isGlobal
+                          ? `${year} activity across all habits · hover or focus a day`
+                          : `${year} streak grid · click any day to log, backfill, or edit notes`}
                 </div>
                 <div className="heatmap-legend" aria-hidden="true">
                     <span className="heatmap-legend-label">Less</span>
@@ -188,7 +243,7 @@ const ContributionGrid = ({
                 </div>
             </div>
 
-            <div className="heatmap-scroll">
+            <div className="heatmap-scroll" ref={scrollContainerRef}>
                 <div className="heatmap-board">
                     <div className="heatmap-day-labels" aria-hidden="true">
                         <span className="heatmap-month-spacer" />
@@ -199,22 +254,24 @@ const ContributionGrid = ({
                         ))}
                     </div>
 
-                    <div className="heatmap-weeks" role="grid" aria-label={`${year} habit heatmap`}>
+                    <div className="heatmap-weeks" role="grid" aria-label={`${year} habit contribution grid`}>
                         {weeks.map((week, wIdx) => (
                             <div key={wIdx} className="heatmap-week-col" role="row">
                                 <span className="heatmap-month-label" aria-hidden="true">
                                     {week.monthLabel}
                                 </span>
                                 {week.days.map((day) => {
-                                    const entry = entryMap.get(day.dateStr);
-                                    const level = getHeatmapLevel(entry, isNumeric, targetValue);
+                                    const entry = !isGlobal ? entryMap.get(day.dateStr) : null;
+                                    const level = isGlobal
+                                        ? getGlobalHeatmapLevel(dailyTotals?.[day.dateStr] || 0, maxGlobalDaily)
+                                        : getHabitHeatmapLevel(entry, isNumeric, targetValue);
                                     const interactive = day.inYear && !day.isFuture;
-                                    const label = formatCellStatus(day, entry);
+                                    const label = formatCellStatus(day);
 
                                     let cellClass = `heatmap-cell heatmap-level-${level}`;
                                     if (!day.inYear) cellClass += ' heatmap-cell-outside';
                                     else if (day.isFuture) cellClass += ' heatmap-cell-future';
-                                    else if (!entry && !day.isScheduled) {
+                                    else if (!isGlobal && !entry && !day.isScheduled) {
                                         cellClass += ' heatmap-cell-rest';
                                     }
                                     if (day.isToday) cellClass += ' heatmap-cell-today';
@@ -251,7 +308,8 @@ const ContributionGrid = ({
                 </div>
             </div>
 
-            {selectedDay && (
+            {/* Interactive Day Inspector / Backfill / Note Editor Modal */}
+            {!isGlobal && selectedDay && (
                 <div className="modal-overlay" onClick={() => setSelectedDay(null)}>
                     <div
                         className="modal-card"
@@ -281,8 +339,12 @@ const ContributionGrid = ({
 
                         <div className="modal-body">
                             {selectedEntry ? (
-                                <div className="day-entry-details">
-                                    <div className="day-status-pill">
+                                <form onSubmit={handleBackfillOrUpdate} className="modal-form">
+                                    <div
+                                        className={`day-status-pill ${
+                                            selectedEntry.isFreeze ? 'day-status-pill-freeze' : ''
+                                        }`}
+                                    >
                                         {selectedEntry.isFreeze ? (
                                             <Snowflake size={16} strokeWidth={1.5} aria-hidden="true" />
                                         ) : (
@@ -299,38 +361,96 @@ const ContributionGrid = ({
                                         </span>
                                     </div>
 
-                                    <div className="day-note-box">
-                                        <span className="day-note-label">Note</span>
-                                        {selectedCleanNote ? (
-                                            <p className="day-note-text">{selectedCleanNote}</p>
-                                        ) : (
-                                            <p className="day-note-empty">
-                                                No reflection note recorded for this check-in.
-                                            </p>
-                                        )}
+                                    {isNumeric && !selectedEntry.isFreeze && (
+                                        <div className="form-group">
+                                            <label htmlFor="modal-day-value">
+                                                Logged amount ({unit || 'times'})
+                                            </label>
+                                            <input
+                                                id="modal-day-value"
+                                                type="number"
+                                                min="0"
+                                                max="100000"
+                                                value={valueInput}
+                                                onChange={(e) =>
+                                                    setValueInput(Math.max(0, parseInt(e.target.value, 10) || 0))
+                                                }
+                                            />
+                                        </div>
+                                    )}
+
+                                    <div className="form-group">
+                                        <label htmlFor="modal-note-edit">
+                                            Reflection note (optional)
+                                        </label>
+                                        <textarea
+                                            id="modal-note-edit"
+                                            value={noteInput}
+                                            onChange={(e) => setNoteInput(e.target.value)}
+                                            placeholder="Add or edit a note for this day..."
+                                            rows={3}
+                                            maxLength={500}
+                                        />
                                     </div>
 
-                                    <div className="modal-footer">
-                                        <Button
-                                            variant="secondary"
-                                            size="sm"
-                                            onClick={() => setSelectedDay(null)}
-                                        >
-                                            Close
-                                        </Button>
+                                    <div className="modal-footer modal-footer-split">
+                                        {!selectedEntry.isFreeze && (
+                                            <Button
+                                                type="button"
+                                                variant="danger"
+                                                size="sm"
+                                                onClick={handleRemoveEntry}
+                                                disabled={busy}
+                                            >
+                                                <Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />
+                                                <span>Remove check-in</span>
+                                            </Button>
+                                        )}
+                                        <div className="modal-footer-right">
+                                            <Button
+                                                type="button"
+                                                variant="secondary"
+                                                size="sm"
+                                                onClick={() => setSelectedDay(null)}
+                                            >
+                                                Cancel
+                                            </Button>
+                                            <Button type="submit" variant="primary" size="sm" disabled={busy}>
+                                                <Pencil size={14} strokeWidth={1.5} aria-hidden="true" />
+                                                <span>{busy ? 'Saving…' : 'Save changes'}</span>
+                                            </Button>
+                                        </div>
                                     </div>
-                                </div>
-                            ) : selectedDay.isToday ? (
-                                <form
-                                    onSubmit={(e) => {
-                                        e.preventDefault();
-                                        handleSaveNote();
-                                    }}
-                                    className="modal-form"
-                                >
-                                    <p className="day-prompt-text">
-                                        Check off today with an optional note.
-                                    </p>
+                                </form>
+                            ) : (
+                                <form onSubmit={handleBackfillOrUpdate} className="modal-form">
+                                    <div className="day-backfill-intro">
+                                        <Calendar size={16} strokeWidth={1.5} aria-hidden="true" />
+                                        <span>
+                                            {selectedDay.isToday
+                                                ? 'Log today with an optional reflection note.'
+                                                : 'Forgot to log this day? Backfill it below.'}
+                                        </span>
+                                    </div>
+
+                                    {isNumeric && (
+                                        <div className="form-group">
+                                            <label htmlFor="modal-backfill-value">
+                                                Amount ({unit || 'times'}) — target: {targetValue}
+                                            </label>
+                                            <input
+                                                id="modal-backfill-value"
+                                                type="number"
+                                                min="1"
+                                                max="100000"
+                                                value={valueInput}
+                                                onChange={(e) =>
+                                                    setValueInput(Math.max(1, parseInt(e.target.value, 10) || 1))
+                                                }
+                                                required
+                                            />
+                                        </div>
+                                    )}
 
                                     <div className="form-group">
                                         <label htmlFor="modal-note-input">Note (optional)</label>
@@ -340,38 +460,32 @@ const ContributionGrid = ({
                                             onChange={(e) => setNoteInput(e.target.value)}
                                             placeholder="20-minute session, steady pace..."
                                             rows={3}
+                                            maxLength={500}
                                             autoFocus
                                         />
                                     </div>
 
                                     <div className="modal-footer">
                                         <Button
+                                            type="button"
                                             variant="secondary"
                                             size="sm"
                                             onClick={() => setSelectedDay(null)}
                                         >
                                             Cancel
                                         </Button>
-                                        <Button type="submit" variant="primary" size="sm">
+                                        <Button type="submit" variant="primary" size="sm" disabled={busy}>
                                             <Check size={16} strokeWidth={1.5} aria-hidden="true" />
-                                            <span>Complete today</span>
+                                            <span>
+                                                {busy
+                                                    ? 'Logging…'
+                                                    : selectedDay.isToday
+                                                      ? 'Complete today'
+                                                      : 'Backfill day'}
+                                            </span>
                                         </Button>
                                     </div>
                                 </form>
-                            ) : (
-                                <div className="day-empty-box">
-                                    <Calendar size={20} strokeWidth={1.5} aria-hidden="true" />
-                                    <p>No check-in was recorded for this day.</p>
-                                    <div className="modal-footer">
-                                        <Button
-                                            variant="secondary"
-                                            size="sm"
-                                            onClick={() => setSelectedDay(null)}
-                                        >
-                                            Close
-                                        </Button>
-                                    </div>
-                                </div>
                             )}
                         </div>
                     </div>

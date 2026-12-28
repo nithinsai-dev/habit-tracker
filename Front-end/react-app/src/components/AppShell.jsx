@@ -8,6 +8,8 @@ function AppShell({
     onToggleTheme,
     onLogout,
     onOpenBadges,
+    activeView,
+    onSelectView,
 }) {
     return (
         <div className="shell-root">
@@ -17,6 +19,8 @@ function AppShell({
                 onToggleTheme={onToggleTheme}
                 onLogout={onLogout}
                 onOpenBadges={onOpenBadges}
+                activeView={activeView}
+                onSelectView={onSelectView}
             />
             <main className="shell-main">
                 <div className="shell-container">{children}</div>

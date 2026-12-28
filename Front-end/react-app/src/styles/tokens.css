@@ -22,6 +22,7 @@
 
     /* Brand Accent & Semantic Colors */
     --accent: #3ECF8E;
+    --habit-accent: var(--accent);
     --accent-hover: color-mix(in srgb, var(--accent) 88%, var(--text));
     --accent-contrast: #0A0A0B;
     --accent-subtle: color-mix(in srgb, var(--accent) 15%, transparent);
@@ -33,14 +34,16 @@
     --danger-subtle: color-mix(in srgb, var(--danger) 15%, transparent);
     --warning: #E5A33D;
     --warning-subtle: color-mix(in srgb, var(--warning) 15%, transparent);
+    --freeze: #38BDF8;
+    --freeze-subtle: color-mix(in srgb, var(--freeze) 15%, transparent);
 
-    /* Heatmap Scale (5 steps from surface to accent: 0.15, 0.35, 0.55, 0.8, 1.0) */
+    /* Heatmap Scale (5 steps from surface to active habit/brand accent) */
     --heatmap-0: var(--surface);
-    --heatmap-1: color-mix(in srgb, var(--accent) 15%, var(--surface));
-    --heatmap-2: color-mix(in srgb, var(--accent) 35%, var(--surface));
-    --heatmap-3: color-mix(in srgb, var(--accent) 55%, var(--surface));
-    --heatmap-4: color-mix(in srgb, var(--accent) 80%, var(--surface));
-    --heatmap-5: var(--accent);
+    --heatmap-1: color-mix(in srgb, var(--habit-accent) 18%, var(--surface));
+    --heatmap-2: color-mix(in srgb, var(--habit-accent) 38%, var(--surface));
+    --heatmap-3: color-mix(in srgb, var(--habit-accent) 58%, var(--surface));
+    --heatmap-4: color-mix(in srgb, var(--habit-accent) 80%, var(--surface));
+    --heatmap-5: var(--habit-accent);
 
     /* Legacy Heat/Shadow Aliases (neutralized per DESIGN.md) */
     --cell-empty: color-mix(in srgb, var(--text) 6%, var(--surface));

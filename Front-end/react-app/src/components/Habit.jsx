@@ -1,26 +1,36 @@
 import { Link } from 'react-router-dom';
-import { Check, Flame, Minus, Plus } from 'lucide-react';
+import { Check, Flame, Minus, Plus, RotateCcw, Snowflake } from 'lucide-react';
+import Button from './ui/Button.jsx';
 import IconButton from './ui/IconButton.jsx';
 import Row from './ui/Row.jsx';
 import { formatStrengthLevel } from '../utils/habitDisplay.js';
+import { resolveHabitColor, TIME_OF_DAY_LABELS } from '../utils/habitColors.js';
 
-const CATEGORY_CLASS_MAP = {
-    Career: 'career',
-    Health: 'health',
-    Fitness: 'fitness',
-    Finance: 'finance',
-    Learning: 'learning',
-    General: 'general',
-};
+function MiniStreakGrid({
+    last7Days = [],
+    habit,
+    selectedDateStr,
+    isArchived,
+    isToggling,
+    onToggleDate,
+    onSelectDate,
+}) {
+    const isNumeric = habit.targetType === 'numeric';
+    const targetVal = habit.targetValue || 1;
 
-function MiniStreakGrid({ last7Days = [] }) {
     return (
-        <div className="habit-mini-strip" aria-label="Last 7 days">
+        <div className="habit-mini-strip" aria-label={`Last 7 days for ${habit.name}`}>
             {last7Days.map((day, idx) => {
                 const isRestDay = day.isScheduled === false;
+                const isPartial =
+                    isNumeric && !day.completed && !day.isFreeze && (day.value || 0) > 0;
+                const isSelected = day.dateStr === selectedDateStr;
+
                 let statusText = 'Missed';
                 if (day.completed) {
                     statusText = day.isFreeze ? 'Frozen' : 'Completed';
+                } else if (isPartial) {
+                    statusText = `${day.value}/${targetVal} ${habit.unit || ''}`.trim();
                 } else if (isRestDay) {
                     statusText = 'Rest day';
                 }
@@ -30,40 +40,137 @@ function MiniStreakGrid({ last7Days = [] }) {
                 let cellClass = 'mini-strip-cell';
                 if (day.completed) {
                     cellClass += day.isFreeze ? ' mini-strip-cell-freeze' : ' mini-strip-cell-filled';
+                } else if (isPartial) {
+                    cellClass += ' mini-strip-cell-partial';
                 } else if (isRestDay) {
                     cellClass += ' mini-strip-cell-rest';
                 }
+                if (isSelected) {
+                    cellClass += ' mini-strip-cell-selected';
+                }
 
-                return <span key={day.dateStr || idx} title={title} className={cellClass} />;
+                if (isArchived) {
+                    return <span key={day.dateStr || idx} title={title} className={cellClass} />;
+                }
+
+                return (
+                    <button
+                        key={day.dateStr || idx}
+                        type="button"
+                        title={
+                            isNumeric
+                                ? `${title} — click to log for this day`
+                                : `${title} — click to toggle`
+                        }
+                        aria-label={`${habit.name} on ${day.dateStr}: ${statusText}`}
+                        className={cellClass}
+                        disabled={isToggling}
+                        onClick={() => {
+                            if (isNumeric) {
+                                onSelectDate?.(day.dateStr);
+                            } else {
+                                onToggleDate?.(habit._id, day.dateStr);
+                            }
+                        }}
+                    />
+                );
             })}
         </div>
     );
 }
 
-function Habit({ habit, onToggle, onProgress, isToggling }) {
+function MiniProgressRing({ value, target }) {
+    const size = 28;
+    const strokeWidth = 2.5;
+    const radius = (size - strokeWidth) / 2;
+    const circumference = 2 * Math.PI * radius;
+    const ratio = Math.min(1, Math.max(0, (value || 0) / (target || 1)));
+    const dashOffset = circumference * (1 - ratio);
+
+    return (
+        <svg
+            className="habit-mini-ring"
+            width={size}
+            height={size}
+            viewBox={`0 0 ${size} ${size}`}
+            aria-hidden="true"
+        >
+            <circle
+                className="habit-mini-ring-track"
+                cx={size / 2}
+                cy={size / 2}
+                r={radius}
+                strokeWidth={strokeWidth}
+            />
+            <circle
+                className="habit-mini-ring-fill"
+                cx={size / 2}
+                cy={size / 2}
+                r={radius}
+                strokeWidth={strokeWidth}
+                strokeDasharray={circumference}
+                strokeDashoffset={dashOffset}
+            />
+        </svg>
+    );
+}
+
+function Habit({
+    habit,
+    selectedDateStr,
+    isSelectedToday,
+    onToggle,
+    onProgress,
+    onSelectDate,
+    onRestore,
+    isToggling,
+}) {
     const category = habit.category || 'General';
-    const categoryKey = CATEGORY_CLASS_MAP[category] || 'general';
     const strengthLabel = formatStrengthLevel(habit.strengthLevel);
+    const habitColor = resolveHabitColor(habit.color);
+    const isArchived = Boolean(habit.isArchived);
 
     const isNumeric = habit.targetType === 'numeric';
     const targetVal = habit.targetValue || 1;
-    const currentVal = habit.todayValue || 0;
-    const isDone = habit.isCompletedToday || (isNumeric && currentVal >= targetVal);
     const unit = habit.unit || (isNumeric ? 'times' : '');
 
+    // Derive status for the currently selected date in the week strip (defaults to Today)
+    const selectedDayData = (habit.last7Days || []).find((d) => d.dateStr === selectedDateStr);
+    const currentVal = isSelectedToday
+        ? habit.todayValue || 0
+        : selectedDayData?.value || 0;
+    const isFrozen = selectedDayData?.isFreeze || false;
+    const isDone = isSelectedToday
+        ? habit.isCompletedToday || (isNumeric && currentVal >= targetVal)
+        : Boolean(selectedDayData?.completed);
+
+    const timeLabel =
+        habit.timeOfDay && habit.timeOfDay !== 'anytime'
+            ? TIME_OF_DAY_LABELS[habit.timeOfDay]
+            : null;
+
     return (
-        <Row className={isDone ? 'habit-row habit-row-done' : 'habit-row'}>
+        <Row
+            className={`habit-row ${isDone ? 'habit-row-done' : ''}`}
+            style={{ '--habit-accent': habitColor }}
+        >
             <div className="habit-row-left">
-                <span
-                    className={`habit-cat-dot habit-cat-dot-${categoryKey}`}
-                    aria-hidden="true"
-                />
+                <span className="habit-color-bar" aria-hidden="true" />
                 <div className="habit-row-info">
                     <Link to={`/habits/${habit._id}`} className="habit-row-link">
                         <span className="habit-row-title">{habit.name}</span>
                     </Link>
+                    {habit.description && (
+                        <p className="habit-row-desc">{habit.description}</p>
+                    )}
                     <div className="habit-row-meta">
                         <span>{category}</span>
+                        {timeLabel && (
+                            <>
+                                <span className="meta-sep" aria-hidden="true">·</span>
+                                <span>{timeLabel}</span>
+                            </>
+                        )}
                         {habit.frequency && habit.frequency !== 'daily' && (
                             <>
                                 <span className="meta-sep" aria-hidden="true">·</span>
@@ -73,7 +180,10 @@ function Habit({ habit, onToggle, onProgress, isToggling }) {
                         {strengthLabel && (
                             <>
                                 <span className="meta-sep" aria-hidden="true">·</span>
-                                <span>{strengthLabel}</span>
+                                <span>
+                                    {strengthLabel}
+                                    {habit.habitStrength !== undefined ? ` (${habit.habitStrength}%)` : ''}
+                                </span>
                             </>
                         )}
                         {isNumeric && (
@@ -93,46 +203,77 @@ function Habit({ habit, onToggle, onProgress, isToggling }) {
                     className="habit-row-streak tabular-nums"
                     title={
                         habit.bestStreak > 0
-                            ? `Current streak: ${habit.streak || 0}d (Best: ${habit.bestStreak}d)`
-                            : `Current streak: ${habit.streak || 0}d`
+                            ? `Active streak: ${habit.streak || 0}d (Best: ${habit.bestStreak}d)`
+                            : `Active streak: ${habit.streak || 0}d`
                     }
                 >
-                    <Flame size={16} strokeWidth={1.5} aria-hidden="true" />
+                    <Flame size={15} strokeWidth={1.5} aria-hidden="true" />
                     <span>{habit.streak || 0}d</span>
                 </span>
 
-                <MiniStreakGrid last7Days={habit.last7Days || []} />
+                <MiniStreakGrid
+                    last7Days={habit.last7Days || []}
+                    habit={habit}
+                    selectedDateStr={selectedDateStr}
+                    isArchived={isArchived}
+                    isToggling={isToggling}
+                    onToggleDate={onToggle}
+                    onSelectDate={onSelectDate}
+                />
 
-                {!isNumeric ? (
+                {isArchived ? (
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => onRestore?.(habit._id)}
+                        disabled={isToggling}
+                    >
+                        <RotateCcw size={14} strokeWidth={1.5} aria-hidden="true" />
+                        <span>Restore</span>
+                    </Button>
+                ) : !isNumeric ? (
                     <IconButton
                         size="sm"
-                        className={isDone ? 'habit-check-btn habit-check-btn-done' : 'habit-check-btn'}
-                        onClick={() => onToggle(habit._id)}
+                        className={
+                            isFrozen
+                                ? 'habit-check-btn habit-check-btn-frozen'
+                                : isDone
+                                  ? 'habit-check-btn habit-check-btn-done'
+                                  : 'habit-check-btn'
+                        }
+                        onClick={() => onToggle(habit._id, selectedDateStr)}
                         disabled={isToggling}
-                        title={isDone ? 'Mark as incomplete' : 'Mark complete for today'}
+                        title={
+                            isDone
+                                ? `Mark incomplete for ${isSelectedToday ? 'today' : selectedDateStr}`
+                                : `Mark complete for ${isSelectedToday ? 'today' : selectedDateStr}`
+                        }
                         aria-label={
                             isDone
-                                ? `Mark ${habit.name} as incomplete`
-                                : `Mark ${habit.name} as complete`
+                                ? `Mark ${habit.name} incomplete for ${selectedDateStr}`
+                                : `Mark ${habit.name} complete for ${selectedDateStr}`
                         }
                         aria-pressed={isDone}
                     >
-                        {isDone ? (
-                            <Check size={16} strokeWidth={1.5} aria-hidden="true" />
+                        {isFrozen ? (
+                            <Snowflake size={15} strokeWidth={1.5} aria-hidden="true" />
+                        ) : isDone ? (
+                            <Check size={16} strokeWidth={2} aria-hidden="true" />
                         ) : (
                             <span className="habit-check-empty" aria-hidden="true" />
                         )}
                     </IconButton>
                 ) : (
                     <div className="habit-stepper" role="group" aria-label={`${habit.name} progress`}>
+                        <MiniProgressRing value={currentVal} target={targetVal} />
                         <IconButton
                             size="sm"
-                            onClick={() => onProgress(habit._id, -1)}
+                            onClick={() => onProgress(habit._id, -1, selectedDateStr)}
                             disabled={isToggling || currentVal <= 0}
                             title="Decrease count"
                             aria-label={`Decrease ${habit.name}`}
                         >
-                            <Minus size={16} strokeWidth={1.5} aria-hidden="true" />
+                            <Minus size={15} strokeWidth={1.5} aria-hidden="true" />
                         </IconButton>
                         <span className="habit-stepper-val tabular-nums">
                             {currentVal}/{targetVal}
@@ -140,12 +281,12 @@ function Habit({ habit, onToggle, onProgress, isToggling }) {
                         <IconButton
                             size="sm"
                             className={isDone ? 'habit-step-done' : ''}
-                            onClick={() => onProgress(habit._id, 1)}
+                            onClick={() => onProgress(habit._id, 1, selectedDateStr)}
                             disabled={isToggling}
                             title="Increase count"
                             aria-label={`Increase ${habit.name}`}
                         >
-                            <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+                            <Plus size={15} strokeWidth={1.5} aria-hidden="true" />
                         </IconButton>
                     </div>
                 )}

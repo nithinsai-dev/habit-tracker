@@ -155,11 +155,14 @@
 .shell-brand-group {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-6);
     min-width: 0;
 }
 
 .shell-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
     color: var(--text);
     text-decoration: none;
     font-size: var(--text-base);
@@ -168,8 +171,54 @@
     line-height: var(--leading-tight);
 }
 
+.shell-brand-mark {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background-color: var(--accent);
+    flex-shrink: 0;
+}
+
 .shell-brand:hover {
     color: var(--accent);
+}
+
+.shell-primary-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 3px;
+    border-radius: var(--radius-control);
+    border: var(--border-width) solid var(--border);
+    background-color: var(--surface);
+}
+
+.shell-nav-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 var(--space-3);
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
+    cursor: pointer;
+    text-decoration: none;
+    transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.shell-nav-btn:hover {
+    color: var(--text);
+}
+
+.shell-nav-btn-active {
+    background-color: var(--surface-2);
+    color: var(--text);
+    font-weight: var(--weight-semibold);
 }
 
 .shell-actions {

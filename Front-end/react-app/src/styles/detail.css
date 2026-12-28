@@ -60,8 +60,8 @@
 }
 
 .detail-banner-freeze {
-    border-color: var(--accent);
-    background-color: var(--accent-subtle);
+    border-color: var(--freeze);
+    background-color: var(--freeze-subtle);
 }
 
 .detail-banner-left {
@@ -77,7 +77,7 @@
 }
 
 .detail-banner-freeze .detail-banner-left svg {
-    color: var(--accent);
+    color: var(--freeze);
     flex-shrink: 0;
 }
 
@@ -111,6 +111,33 @@
     gap: var(--space-2);
     color: var(--text);
     font-weight: var(--weight-medium);
+}
+
+.detail-color-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    flex-shrink: 0;
+}
+
+.detail-numeric-controls {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+.detail-stepper-readout {
+    font-size: var(--text-sm);
+    color: var(--muted);
+    min-width: 84px;
+    text-align: center;
+}
+
+.detail-stepper-readout strong {
+    color: var(--text);
+    font-weight: var(--weight-semibold);
 }
 
 .detail-heading {
@@ -249,6 +276,8 @@
 .heatmap-month-label {
     height: 16px;
     line-height: 16px;
+    width: 12px;
+    overflow: visible;
     font-size: 11px;
     color: var(--muted);
     white-space: nowrap;
@@ -291,7 +320,8 @@ button.heatmap-cell:hover {
 }
 
 .heatmap-cell-freeze {
-    border-color: var(--accent);
+    background-color: var(--freeze-subtle);
+    border-color: var(--freeze);
 }
 
 .heatmap-level-0 {
@@ -299,28 +329,28 @@ button.heatmap-cell:hover {
 }
 
 .heatmap-level-1 {
-    background-color: var(--heatmap-1);
-    border-color: var(--heatmap-2);
+    background-color: color-mix(in srgb, var(--habit-accent, var(--accent)) 18%, var(--surface));
+    border-color: color-mix(in srgb, var(--habit-accent, var(--accent)) 32%, var(--surface));
 }
 
 .heatmap-level-2 {
-    background-color: var(--heatmap-2);
-    border-color: var(--heatmap-3);
+    background-color: color-mix(in srgb, var(--habit-accent, var(--accent)) 38%, var(--surface));
+    border-color: color-mix(in srgb, var(--habit-accent, var(--accent)) 52%, var(--surface));
 }
 
 .heatmap-level-3 {
-    background-color: var(--heatmap-3);
-    border-color: var(--heatmap-4);
+    background-color: color-mix(in srgb, var(--habit-accent, var(--accent)) 58%, var(--surface));
+    border-color: color-mix(in srgb, var(--habit-accent, var(--accent)) 72%, var(--surface));
 }
 
 .heatmap-level-4 {
-    background-color: var(--heatmap-4);
-    border-color: var(--heatmap-5);
+    background-color: color-mix(in srgb, var(--habit-accent, var(--accent)) 80%, var(--surface));
+    border-color: color-mix(in srgb, var(--habit-accent, var(--accent)) 92%, var(--surface));
 }
 
 .heatmap-level-5 {
-    background-color: var(--heatmap-5);
-    border-color: var(--heatmap-5);
+    background-color: var(--habit-accent, var(--accent));
+    border-color: var(--habit-accent, var(--accent));
 }
 
 /* Day Inspection Modal inside ContributionGrid */
@@ -336,8 +366,8 @@ button.heatmap-cell:hover {
     gap: var(--space-2);
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-control);
-    border: var(--border-width) solid var(--accent);
-    background-color: var(--accent-subtle);
+    border: var(--border-width) solid var(--habit-accent, var(--accent));
+    background-color: color-mix(in srgb, var(--habit-accent, var(--accent)) 14%, transparent);
     color: var(--text);
     font-size: var(--text-sm);
     font-weight: var(--weight-medium);
@@ -345,7 +375,37 @@ button.heatmap-cell:hover {
 }
 
 .day-status-pill svg {
-    color: var(--accent);
+    color: var(--habit-accent, var(--accent));
+}
+
+.day-status-pill-freeze {
+    border-color: var(--freeze);
+    background-color: var(--freeze-subtle);
+}
+
+.day-status-pill-freeze svg {
+    color: var(--freeze);
+}
+
+.day-backfill-intro {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--muted);
+}
+
+.modal-footer-split {
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.modal-footer-right {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-left: auto;
 }
 
 .day-note-box {
@@ -443,14 +503,18 @@ button.heatmap-cell:hover {
     width: 8px;
     height: 8px;
     border-radius: 2px;
-    background-color: var(--accent);
+    background-color: var(--habit-accent, var(--accent));
     margin-top: 6px;
     flex-shrink: 0;
 }
 
 .detail-timeline-dot-freeze {
-    background-color: var(--heatmap-2);
-    border: 1px solid var(--accent);
+    background-color: var(--freeze-subtle);
+    border: 1px solid var(--freeze);
+}
+
+.detail-timeline-dot-partial {
+    background-color: color-mix(in srgb, var(--habit-accent, var(--accent)) 45%, var(--surface));
 }
 
 .detail-timeline-body {
@@ -590,7 +654,7 @@ button.heatmap-cell:hover {
 }
 
 .analytics-chart .bar-filled {
-    background-color: var(--accent);
+    background-color: var(--habit-accent, var(--accent));
 }
 
 .analytics-chart .bar-empty {

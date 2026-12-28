@@ -2,23 +2,52 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
-import authMiddleware from "../middleware/authMiddleware.js";
+import authMiddleware, { getJwtSecret } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Lightweight in-memory rate limiter for auth routes (20 attempts per 15 minutes per IP)
+const AUTH_WINDOW_MS = 15 * 60 * 1000;
+const AUTH_MAX_ATTEMPTS = 20;
+const rateLimitStore = new Map();
+
+const authRateLimiter = (req, res, next) => {
+    const ip = req.ip || req.socket?.remoteAddress || "unknown";
+    const now = Date.now();
+    const record = rateLimitStore.get(ip);
+
+    if (!record || now > record.resetAt) {
+        rateLimitStore.set(ip, { count: 1, resetAt: now + AUTH_WINDOW_MS });
+        return next();
+    }
+
+    record.count += 1;
+    if (record.count > AUTH_MAX_ATTEMPTS) {
+        return res.status(429).json({
+            message: "Too many authentication attempts. Please try again in a few minutes."
+        });
+    }
+
+    return next();
+};
+
 // REGISTER
-router.post("/register", async (req, res) => {
+router.post("/register", authRateLimiter, async (req, res) => {
     try {
         const { email, password } = req.body || {};
 
-        if (!email || !EMAIL_REGEX.test(email.trim())) {
+        if (typeof email !== "string" || email.trim().length > 254 || !EMAIL_REGEX.test(email.trim())) {
             return res.status(400).json({ message: "Please provide a valid email address" });
         }
 
-        if (!password || password.length < 6) {
+        if (typeof password !== "string" || password.length < 6) {
             return res.status(400).json({ message: "Password must be at least 6 characters long" });
+        }
+
+        if (password.length > 128) {
+            return res.status(400).json({ message: "Password cannot exceed 128 characters" });
         }
 
         const normalizedEmail = email.trim().toLowerCase();
@@ -32,14 +61,15 @@ router.post("/register", async (req, res) => {
 
         const token = jwt.sign(
             { userId: user._id },
-            process.env.JWT_SECRET || "default_jwt_secret",
+            getJwtSecret(),
             { expiresIn: "7d" }
         );
 
         res.status(201).json({
             message: "Account created successfully",
             token,
-            email: user.email
+            email: user.email,
+            id: user._id
         });
     } catch (err) {
         console.error("Register error:", err.message);
@@ -48,12 +78,16 @@ router.post("/register", async (req, res) => {
 });
 
 // LOGIN
-router.post("/login", async (req, res) => {
+router.post("/login", authRateLimiter, async (req, res) => {
     try {
         const { email, password } = req.body || {};
 
-        if (!email || !password) {
+        if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
             return res.status(400).json({ message: "Email and password are required" });
+        }
+
+        if (email.trim().length > 254 || password.length > 128) {
+            return res.status(400).json({ message: "Invalid email or password" });
         }
 
         const normalizedEmail = email.trim().toLowerCase();
@@ -69,7 +103,7 @@ router.post("/login", async (req, res) => {
 
         const token = jwt.sign(
             { userId: user._id },
-            process.env.JWT_SECRET || "default_jwt_secret",
+            getJwtSecret(),
             { expiresIn: "7d" }
         );
 

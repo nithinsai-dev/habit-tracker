@@ -301,6 +301,29 @@ body {
     line-height: var(--leading-snug);
 }
 
+.toast-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 26px;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-control);
+    border: var(--border-width) solid var(--border);
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.toast-action-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
 .toast-close {
     width: 24px;
     height: 24px;

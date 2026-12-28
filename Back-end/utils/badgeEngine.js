@@ -85,25 +85,47 @@ export const BADGE_DEFINITIONS = [
     }
 ];
 
-export const computeUserBadges = (habits = []) => {
+const isCompletedEntry = (entry, habit) => {
+    if (!entry) return false;
+    if (entry.isFreeze) return true;
+    if (habit.targetType === 'numeric') {
+        return (entry.value || 0) >= (habit.targetValue || 1);
+    }
+    return (entry.value ?? 1) > 0;
+};
+
+/**
+ * Computes unlocked status and progress for all user badges.
+ * Accepts an optional statsResolver(habit) so live streaks are always fresh rather than stale DB fields.
+ */
+export const computeUserBadges = (habits = [], statsResolver = null) => {
     let longestStreakEver = 0;
     let totalCompletionsCount = 0;
     const activeCategories = new Set();
-    const activeHabitCount = habits.filter(h => !h.isArchived).length;
+    const activeHabits = habits.filter((h) => !h.isArchived);
+    const activeHabitCount = activeHabits.length;
 
-    habits.forEach(habit => {
-        const streak = Math.max(habit.streak || 0, habit.bestStreak || 0);
+    habits.forEach((habit) => {
+        const stats = typeof statsResolver === 'function' ? statsResolver(habit) : null;
+        const streak = stats
+            ? Math.max(stats.currentStreak || 0, stats.bestStreak || 0)
+            : Math.max(habit.streak || 0, habit.bestStreak || 0);
         if (streak > longestStreakEver) longestStreakEver = streak;
 
-        const entries = habit.entries || [];
-        totalCompletionsCount += entries.length;
+        // Only count entries that actually met the habit's completion criteria
+        const completedCount = stats
+            ? stats.totalCompletions
+            : (habit.entries || []).filter((e) => isCompletedEntry(e, habit)).length;
 
-        if (entries.length > 0 && habit.category) {
+        totalCompletionsCount += completedCount;
+
+        // Only active habits with at least one completed check-in count toward variety
+        if (!habit.isArchived && completedCount > 0 && habit.category) {
             activeCategories.add(habit.category);
         }
     });
 
-    return BADGE_DEFINITIONS.map(badge => {
+    return BADGE_DEFINITIONS.map((badge) => {
         let currentProgress = 0;
         let unlocked = false;
 

@@ -7,7 +7,9 @@ import {
     Check,
     Flame,
     Hash,
+    Minus,
     Pencil,
+    Plus,
     RotateCcw,
     Snowflake,
     Trash2,
@@ -27,18 +29,15 @@ import Stat from '../components/ui/Stat.jsx';
 import useTheme from '../hooks/useTheme.js';
 import useToast from '../hooks/useToast.js';
 import { formatEntryNote, formatStrengthLevel } from '../utils/habitDisplay.js';
+import { formatReadableDate, getLocalTodayStr } from '../utils/dateUtils.js';
+import {
+    HABIT_COLOR_PRESETS,
+    resolveHabitColor,
+    TIME_OF_DAY_LABELS,
+    TIME_OF_DAY_OPTIONS,
+} from '../utils/habitColors.js';
 
-const COLOR_PRESETS = ['#3ECF8E', '#8b7cff', '#22d3ee', '#fb923c', '#f472b6', '#f59e0b', '#ec4899'];
 const UNIT_PRESETS = ['glasses', 'pages', 'mins', 'steps', 'km', 'times'];
-
-const CATEGORY_CLASS_MAP = {
-    Career: 'career',
-    Health: 'health',
-    Fitness: 'fitness',
-    Finance: 'finance',
-    Learning: 'learning',
-    General: 'general',
-};
 
 const HabitDetail = ({ setToken }) => {
     const { id } = useParams();
@@ -51,20 +50,25 @@ const HabitDetail = ({ setToken }) => {
     const [loading, setLoading] = useState(true);
     const [fetchError, setFetchError] = useState('');
     const [notFound, setNotFound] = useState(false);
-    const [toggling, setToggling] = useState(false);
+    const [busy, setBusy] = useState(false);
     const [freezing, setFreezing] = useState(false);
 
-    // Edit modal states
+    // Edit habit modal states
     const [isEditOpen, setIsEditOpen] = useState(false);
     const [editName, setEditName] = useState('');
     const [editDesc, setEditDesc] = useState('');
     const [editCat, setEditCat] = useState('General');
-    const [editColor, setEditColor] = useState(COLOR_PRESETS[0]);
+    const [editColor, setEditColor] = useState(HABIT_COLOR_PRESETS[0].hex);
     const [editFreq, setEditFreq] = useState('daily');
+    const [editTimeOfDay, setEditTimeOfDay] = useState('anytime');
     const [editTargetType, setEditTargetType] = useState('boolean');
     const [editTargetValue, setEditTargetValue] = useState(1);
     const [editUnit, setEditUnit] = useState('glasses');
     const [saving, setSaving] = useState(false);
+
+    // Inline note edit modal (triggered from timeline)
+    const [editingNoteEntry, setEditingNoteEntry] = useState(null);
+    const [noteDraft, setNoteDraft] = useState('');
 
     // Delete confirmation modal
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -74,8 +78,9 @@ const HabitDetail = ({ setToken }) => {
         setEditName(data.name);
         setEditDesc(data.description || '');
         setEditCat(data.category || 'General');
-        setEditColor(data.color || COLOR_PRESETS[0]);
+        setEditColor(resolveHabitColor(data.color));
         setEditFreq(data.frequency || 'daily');
+        setEditTimeOfDay(data.timeOfDay || 'anytime');
         setEditTargetType(data.targetType || 'boolean');
         setEditTargetValue(data.targetValue || 1);
         setEditUnit(data.unit || 'glasses');
@@ -91,9 +96,9 @@ const HabitDetail = ({ setToken }) => {
             syncEditForm(res.data);
         } catch (err) {
             console.error('Error fetching habit:', err);
-            if (err.response?.status === 404) {
+            if (err.response?.status === 404 || err.response?.status === 400) {
                 setNotFound(true);
-                setFetchError('Habit not found.');
+                setFetchError(err.response?.data?.message || 'Habit not found.');
             } else {
                 setFetchError('Could not load habit details. Check your connection and try again.');
             }
@@ -116,9 +121,9 @@ const HabitDetail = ({ setToken }) => {
             .catch((err) => {
                 if (!isMounted) return;
                 console.error('Error fetching habit:', err);
-                if (err.response?.status === 404) {
+                if (err.response?.status === 404 || err.response?.status === 400) {
                     setNotFound(true);
-                    setFetchError('Habit not found.');
+                    setFetchError(err.response?.data?.message || 'Habit not found.');
                     toast.error('Habit not found');
                 } else {
                     setFetchError('Could not load habit details. Check your connection and try again.');
@@ -135,16 +140,17 @@ const HabitDetail = ({ setToken }) => {
     }, [id, toast]);
 
     useEffect(() => {
-        if (!isEditOpen && !isDeleteOpen) return;
+        if (!isEditOpen && !isDeleteOpen && !editingNoteEntry) return;
         const onKeyDown = (e) => {
             if (e.key === 'Escape') {
                 setIsEditOpen(false);
                 setIsDeleteOpen(false);
+                setEditingNoteEntry(null);
             }
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [isEditOpen, isDeleteOpen]);
+    }, [isEditOpen, isDeleteOpen, editingNoteEntry]);
 
     const handleLogout = () => {
         localStorage.removeItem('token');
@@ -153,23 +159,82 @@ const HabitDetail = ({ setToken }) => {
         toast.info('Signed out');
     };
 
-    const handleToggleToday = async (note = '') => {
-        if (toggling) return;
-        setToggling(true);
-
+    const handleToggleDate = async (dateStr = getLocalTodayStr(), note = '') => {
+        if (busy) return;
+        setBusy(true);
         try {
-            const res = await api.patch(`/api/habits/${id}/toggle`, { note });
+            const res = await api.patch(`/api/habits/${id}/toggle`, { dateStr, note });
             setHabit((prev) => ({ ...prev, ...res.data }));
-            if (res.data.isCompletedToday) {
-                toast.success(`Completed for today — streak: ${res.data.streak}d`);
+            const isToday = dateStr === getLocalTodayStr();
+            if (isToday) {
+                if (res.data.isCompletedToday) {
+                    toast.success(`Completed for today — streak: ${res.data.streak}d`);
+                } else {
+                    toast.info('Marked incomplete');
+                }
             } else {
-                toast.info('Marked incomplete');
+                toast.success(`Updated check-in for ${dateStr}`);
             }
         } catch (err) {
             console.error('Toggle error:', err);
-            toast.error('Failed to update status');
+            toast.error(err.response?.data?.message || 'Failed to update status');
         } finally {
-            setToggling(false);
+            setBusy(false);
+        }
+    };
+
+    const handleProgressDelta = async (delta) => {
+        if (busy) return;
+        setBusy(true);
+        try {
+            const res = await api.patch(`/api/habits/${id}/progress`, {
+                delta,
+                dateStr: getLocalTodayStr(),
+            });
+            const wasDone = habit?.isCompletedToday;
+            setHabit((prev) => ({ ...prev, ...res.data }));
+            if (res.data.isCompletedToday && !wasDone) {
+                toast.success(`Target reached — streak: ${res.data.streak}d`);
+            }
+        } catch (err) {
+            console.error('Progress error:', err);
+            toast.error(err.response?.data?.message || 'Failed to update progress');
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const handleSetProgressForDate = async (dateStr, value, note) => {
+        if (busy) return;
+        setBusy(true);
+        try {
+            const res = await api.patch(`/api/habits/${id}/progress`, {
+                dateStr,
+                value,
+                note,
+            });
+            setHabit((prev) => ({ ...prev, ...res.data }));
+            toast.success(value > 0 ? `Saved log for ${dateStr}` : `Removed entry for ${dateStr}`);
+        } catch (err) {
+            console.error('Set progress error:', err);
+            toast.error(err.response?.data?.message || 'Failed to save progress');
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const handleSaveNote = async (dateStr, note) => {
+        if (busy) return;
+        setBusy(true);
+        try {
+            const res = await api.patch(`/api/habits/${id}/entries/${dateStr}/note`, { note });
+            setHabit((prev) => ({ ...prev, ...res.data }));
+            toast.success(note.trim() ? 'Note saved' : 'Note cleared');
+        } catch (err) {
+            console.error('Save note error:', err);
+            toast.error(err.response?.data?.message || 'Failed to save note');
+        } finally {
+            setBusy(false);
         }
     };
 
@@ -216,6 +281,7 @@ const HabitDetail = ({ setToken }) => {
                 category: editCat,
                 color: editColor,
                 frequency: editFreq,
+                timeOfDay: editTimeOfDay,
                 targetType: editTargetType,
                 targetValue:
                     editTargetType === 'numeric' ? Math.max(1, Number(editTargetValue) || 1) : 1,
@@ -227,7 +293,7 @@ const HabitDetail = ({ setToken }) => {
             setIsEditOpen(false);
         } catch (err) {
             console.error('Update error:', err);
-            toast.error('Failed to save changes');
+            toast.error(err.response?.data?.message || 'Failed to save changes');
         } finally {
             setSaving(false);
         }
@@ -300,12 +366,18 @@ const HabitDetail = ({ setToken }) => {
 
     const isNumeric = habit.targetType === 'numeric';
     const category = habit.category || 'General';
-    const categoryKey = CATEGORY_CLASS_MAP[category] || 'general';
+    const habitColor = resolveHabitColor(habit.color);
     const strengthLabel = formatStrengthLevel(habit.strengthLevel) || 'Forming';
+    const timeLabel =
+        habit.timeOfDay && habit.timeOfDay !== 'anytime'
+            ? TIME_OF_DAY_LABELS[habit.timeOfDay]
+            : null;
+    const todayVal = habit.todayValue || 0;
+    const targetVal = habit.targetValue || 1;
 
     const sortedEntries = [...(habit.entries || [])]
-        .sort((a, b) => new Date(b.date) - new Date(a.date))
-        .slice(0, 10);
+        .sort((a, b) => (b.dateStr || '').localeCompare(a.dateStr || ''))
+        .slice(0, 12);
 
     return (
         <AppShell
@@ -314,7 +386,7 @@ const HabitDetail = ({ setToken }) => {
             onToggleTheme={toggleTheme}
             onLogout={handleLogout}
         >
-            <div className="detail-page">
+            <div className="detail-page" style={{ '--habit-accent': habitColor }}>
                 {/* Action Toolbar */}
                 <div className="detail-nav">
                     <Button variant="ghost" size="sm" onClick={() => navigate('/')}>
@@ -371,7 +443,7 @@ const HabitDetail = ({ setToken }) => {
                 )}
 
                 {/* Streak Freeze Banner */}
-                {habit.canFreezeYesterday && habit.streakFreezesAvailable > 0 && (
+                {habit.canFreezeYesterday && habit.streakFreezesAvailable > 0 && !habit.isArchived && (
                     <div className="detail-banner detail-banner-freeze" role="status">
                         <div className="detail-banner-left">
                             <Snowflake size={16} strokeWidth={1.5} aria-hidden="true" />
@@ -399,11 +471,18 @@ const HabitDetail = ({ setToken }) => {
                         <div className="detail-meta-row">
                             <span className="detail-meta-cat">
                                 <span
-                                    className={`habit-cat-dot habit-cat-dot-${categoryKey}`}
+                                    className="detail-color-dot"
+                                    style={{ backgroundColor: habitColor }}
                                     aria-hidden="true"
                                 />
                                 <span>{category}</span>
                             </span>
+                            {timeLabel && (
+                                <>
+                                    <span className="meta-sep" aria-hidden="true">·</span>
+                                    <span>{timeLabel}</span>
+                                </>
+                            )}
                             {habit.frequency && (
                                 <>
                                     <span className="meta-sep" aria-hidden="true">·</span>
@@ -414,9 +493,7 @@ const HabitDetail = ({ setToken }) => {
                                 <>
                                     <span className="meta-sep" aria-hidden="true">·</span>
                                     <span className="tabular-nums">
-                                        Target: {habit.targetValue} {habit.unit}
-                                        {habit.todayValue !== undefined &&
-                                            ` (${habit.todayValue} today)`}
+                                        Target: {targetVal} {habit.unit} ({todayVal} today)
                                     </span>
                                 </>
                             )}
@@ -430,29 +507,75 @@ const HabitDetail = ({ setToken }) => {
                         )}
                     </div>
 
-                    <Button
-                        variant={habit.isCompletedToday ? 'secondary' : 'primary'}
-                        size="md"
-                        onClick={() => handleToggleToday('')}
-                        disabled={toggling}
-                        className="detail-toggle-btn"
-                    >
-                        <Check size={16} strokeWidth={1.5} aria-hidden="true" />
-                        <span>
-                            {habit.isCompletedToday ? 'Completed today' : 'Mark done today'}
-                        </span>
-                    </Button>
+                    {!habit.isArchived && (
+                        isNumeric ? (
+                            <div className="detail-numeric-controls">
+                                <div className="habit-stepper" role="group" aria-label="Today's progress">
+                                    <IconButton
+                                        size="md"
+                                        onClick={() => handleProgressDelta(-1)}
+                                        disabled={busy || todayVal <= 0}
+                                        aria-label="Decrease today's count"
+                                    >
+                                        <Minus size={16} strokeWidth={1.5} aria-hidden="true" />
+                                    </IconButton>
+                                    <span className="detail-stepper-readout tabular-nums">
+                                        <strong>{todayVal}</strong> / {targetVal} {habit.unit}
+                                    </span>
+                                    <IconButton
+                                        size="md"
+                                        className={habit.isCompletedToday ? 'habit-step-done' : ''}
+                                        onClick={() => handleProgressDelta(1)}
+                                        disabled={busy}
+                                        aria-label="Increase today's count"
+                                    >
+                                        <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+                                    </IconButton>
+                                </div>
+                                {!habit.isCompletedToday && (
+                                    <Button
+                                        variant="primary"
+                                        size="md"
+                                        onClick={() =>
+                                            handleSetProgressForDate(getLocalTodayStr(), targetVal, '')
+                                        }
+                                        disabled={busy}
+                                    >
+                                        <Check size={16} strokeWidth={1.5} aria-hidden="true" />
+                                        <span>Complete target</span>
+                                    </Button>
+                                )}
+                            </div>
+                        ) : (
+                            <Button
+                                variant={habit.isCompletedToday ? 'secondary' : 'primary'}
+                                size="md"
+                                onClick={() => handleToggleDate(getLocalTodayStr(), '')}
+                                disabled={busy}
+                                className="detail-toggle-btn"
+                            >
+                                <Check size={16} strokeWidth={1.5} aria-hidden="true" />
+                                <span>
+                                    {habit.isCompletedToday ? 'Completed today' : 'Mark done today'}
+                                </span>
+                            </Button>
+                        )
+                    )}
                 </header>
 
-                {/* Hero: Full-Width Contribution Heatmap Directly Under Title */}
-                <section className="detail-card detail-heatmap-hero" aria-label="Consistency heatmap">
+                {/* Hero: Full-Width 52-Week GitHub Streak Contribution Grid */}
+                <section className="detail-card detail-heatmap-hero" aria-label="GitHub-style consistency streak grid">
                     <ContributionGrid
                         entries={habit.entries || []}
-                        onComplete={handleToggleToday}
+                        color={habitColor}
+                        onToggleDate={handleToggleDate}
+                        onUpdateProgress={handleSetProgressForDate}
+                        onSaveNote={handleSaveNote}
                         frequency={habit.frequency || 'daily'}
                         targetType={habit.targetType || 'boolean'}
-                        targetValue={habit.targetValue || 1}
+                        targetValue={targetVal}
                         unit={habit.unit || ''}
+                        busy={busy}
                     />
                 </section>
 
@@ -496,36 +619,37 @@ const HabitDetail = ({ setToken }) => {
 
                         {sortedEntries.length === 0 ? (
                             <p className="detail-empty-timeline">
-                                No check-ins logged yet. Mark today done or select today on the
-                                heatmap to attach a note.
+                                No check-ins logged yet. Mark today done or click any day on the
+                                streak grid above to log and attach a note.
                             </p>
                         ) : (
                             <ul className="detail-timeline-list">
                                 {sortedEntries.map((entry, idx) => {
                                     const cleanNote = formatEntryNote(entry.note);
+                                    const dateKey = entry.dateStr || '';
+                                    const isPartial =
+                                        isNumeric &&
+                                        !entry.isFreeze &&
+                                        (entry.value || 0) < targetVal;
                                     return (
                                         <li
-                                            key={entry._id || entry.dateStr || idx}
+                                            key={entry._id || dateKey || idx}
                                             className="detail-timeline-item"
                                         >
                                             <span
                                                 className={`detail-timeline-dot ${
-                                                    entry.isFreeze ? 'detail-timeline-dot-freeze' : ''
+                                                    entry.isFreeze
+                                                        ? 'detail-timeline-dot-freeze'
+                                                        : isPartial
+                                                          ? 'detail-timeline-dot-partial'
+                                                          : ''
                                                 }`}
                                                 aria-hidden="true"
                                             />
                                             <div className="detail-timeline-body">
                                                 <div className="detail-timeline-date-row">
                                                     <span className="detail-timeline-date tabular-nums">
-                                                        {new Date(entry.date).toLocaleDateString(
-                                                            undefined,
-                                                            {
-                                                                weekday: 'short',
-                                                                year: 'numeric',
-                                                                month: 'short',
-                                                                day: 'numeric',
-                                                            }
-                                                        )}
+                                                        {formatReadableDate(entry.dateStr || entry.date)}
                                                     </span>
                                                     {entry.isFreeze && (
                                                         <span className="detail-freeze-tag">
@@ -539,8 +663,9 @@ const HabitDetail = ({ setToken }) => {
                                                     )}
                                                     {isNumeric && !entry.isFreeze && (
                                                         <span className="detail-value-tag tabular-nums">
-                                                            {entry.value || 0}/{habit.targetValue}{' '}
+                                                            {entry.value || 0}/{targetVal}{' '}
                                                             {habit.unit}
+                                                            {isPartial ? ' (partial)' : ''}
                                                         </span>
                                                     )}
                                                 </div>
@@ -554,6 +679,20 @@ const HabitDetail = ({ setToken }) => {
                                                     </span>
                                                 )}
                                             </div>
+                                            {dateKey && (
+                                                <IconButton
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    aria-label={`Edit note for ${dateKey}`}
+                                                    title="Edit note"
+                                                    onClick={() => {
+                                                        setEditingNoteEntry(entry);
+                                                        setNoteDraft(cleanNote);
+                                                    }}
+                                                >
+                                                    <Pencil size={14} strokeWidth={1.5} aria-hidden="true" />
+                                                </IconButton>
+                                            )}
                                         </li>
                                     );
                                 })}
@@ -565,6 +704,67 @@ const HabitDetail = ({ setToken }) => {
                         <AnalyticsChart dayOfWeekStats={habit.dayOfWeekStats || {}} />
                     </section>
                 </div>
+
+                {/* Inline Edit Note Modal */}
+                {editingNoteEntry && (
+                    <div className="modal-overlay" onClick={() => setEditingNoteEntry(null)}>
+                        <div
+                            className="modal-card"
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="edit-note-title"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="modal-header">
+                                <h3 id="edit-note-title">
+                                    Note for {formatReadableDate(editingNoteEntry.dateStr || editingNoteEntry.date)}
+                                </h3>
+                                <IconButton
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => setEditingNoteEntry(null)}
+                                    aria-label="Close note editor"
+                                >
+                                    <X size={16} strokeWidth={1.5} aria-hidden="true" />
+                                </IconButton>
+                            </div>
+                            <form
+                                className="modal-form"
+                                onSubmit={async (e) => {
+                                    e.preventDefault();
+                                    await handleSaveNote(editingNoteEntry.dateStr, noteDraft);
+                                    setEditingNoteEntry(null);
+                                }}
+                            >
+                                <div className="form-group">
+                                    <label htmlFor="timeline-note-textarea">Reflection note</label>
+                                    <textarea
+                                        id="timeline-note-textarea"
+                                        value={noteDraft}
+                                        onChange={(e) => setNoteDraft(e.target.value)}
+                                        placeholder="Write a quick reflection or clear to remove..."
+                                        rows={3}
+                                        maxLength={500}
+                                        autoFocus
+                                    />
+                                </div>
+                                <div className="modal-footer">
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        size="sm"
+                                        onClick={() => setEditingNoteEntry(null)}
+                                    >
+                                        Cancel
+                                    </Button>
+                                    <Button type="submit" variant="primary" size="sm" disabled={busy}>
+                                        {busy ? 'Saving…' : 'Save note'}
+                                    </Button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )}
 
                 {/* Edit Habit Modal */}
                 {isEditOpen && (
@@ -596,17 +796,19 @@ const HabitDetail = ({ setToken }) => {
                                         type="text"
                                         value={editName}
                                         onChange={(e) => setEditName(e.target.value)}
+                                        maxLength={120}
                                         required
                                     />
                                 </div>
 
                                 <div className="form-group">
-                                    <label htmlFor="edit-desc">Description</label>
+                                    <label htmlFor="edit-desc">Identity / Motivation</label>
                                     <input
                                         id="edit-desc"
                                         type="text"
                                         value={editDesc}
                                         onChange={(e) => setEditDesc(e.target.value)}
+                                        maxLength={400}
                                     />
                                 </div>
 
@@ -644,6 +846,7 @@ const HabitDetail = ({ setToken }) => {
                                                 id="edit-target-val"
                                                 type="number"
                                                 min="1"
+                                                max="100000"
                                                 value={editTargetValue}
                                                 onChange={(e) =>
                                                     setEditTargetValue(
@@ -663,6 +866,7 @@ const HabitDetail = ({ setToken }) => {
                                                 type="text"
                                                 value={editUnit}
                                                 onChange={(e) => setEditUnit(e.target.value)}
+                                                maxLength={30}
                                                 required
                                             />
                                         </div>
@@ -716,18 +920,41 @@ const HabitDetail = ({ setToken }) => {
                                 </div>
 
                                 <div className="form-group">
-                                    <label>Color</label>
+                                    <label htmlFor="edit-time">Routine time</label>
+                                    <select
+                                        id="edit-time"
+                                        value={editTimeOfDay}
+                                        onChange={(e) => setEditTimeOfDay(e.target.value)}
+                                    >
+                                        {TIME_OF_DAY_OPTIONS.map((opt) => (
+                                            <option key={opt.value} value={opt.value}>
+                                                {opt.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div className="form-group">
+                                    <label>Habit color</label>
                                     <div className="color-palette">
-                                        {COLOR_PRESETS.map((c, idx) => (
+                                        {HABIT_COLOR_PRESETS.map((preset) => (
                                             <button
                                                 type="button"
-                                                key={c}
-                                                className={`color-swatch color-swatch-${idx} ${
-                                                    editColor === c ? 'selected' : ''
+                                                key={preset.hex}
+                                                className={`color-swatch ${
+                                                    editColor.toLowerCase() ===
+                                                    preset.hex.toLowerCase()
+                                                        ? 'selected'
+                                                        : ''
                                                 }`}
-                                                onClick={() => setEditColor(c)}
-                                                aria-label={`Select color ${c}`}
-                                                aria-pressed={editColor === c}
+                                                style={{ backgroundColor: preset.hex }}
+                                                onClick={() => setEditColor(preset.hex)}
+                                                title={preset.label}
+                                                aria-label={`Select color ${preset.label}`}
+                                                aria-pressed={
+                                                    editColor.toLowerCase() ===
+                                                    preset.hex.toLowerCase()
+                                                }
                                             />
                                         ))}
                                     </div>
@@ -735,6 +962,7 @@ const HabitDetail = ({ setToken }) => {
 
                                 <div className="modal-footer">
                                     <Button
+                                        type="button"
                                         variant="secondary"
                                         size="md"
                                         onClick={() => setIsEditOpen(false)}
@@ -787,6 +1015,7 @@ const HabitDetail = ({ setToken }) => {
                             </div>
                             <div className="modal-footer">
                                 <Button
+                                    type="button"
                                     variant="secondary"
                                     size="md"
                                     onClick={() => setIsDeleteOpen(false)}
@@ -794,6 +1023,7 @@ const HabitDetail = ({ setToken }) => {
                                     Cancel
                                 </Button>
                                 <Button
+                                    type="button"
                                     variant="danger"
                                     size="md"
                                     onClick={handleDeleteHabit}

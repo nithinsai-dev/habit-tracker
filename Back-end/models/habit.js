@@ -1,8 +1,8 @@
 import mongoose from "mongoose";
 
 const habitSchema = new mongoose.Schema({
-    name: { type: String, required: true, trim: true },
-    description: { type: String, default: '', trim: true },
+    name: { type: String, required: true, trim: true, maxlength: 120 },
+    description: { type: String, default: '', trim: true, maxlength: 400 },
     completed: { type: Boolean, default: false },
     streak: { type: Number, default: 0 },
     bestStreak: { type: Number, default: 0 },
@@ -11,7 +11,7 @@ const habitSchema = new mongoose.Schema({
         {
             date: { type: Date, required: true },
             dateStr: { type: String }, // 'YYYY-MM-DD' formatted for timezone-stable comparison
-            note: { type: String, default: '' },
+            note: { type: String, default: '', maxlength: 500 },
             value: { type: Number, default: 1 },
             isFreeze: { type: Boolean, default: false }
         }
@@ -23,12 +23,14 @@ const habitSchema = new mongoose.Schema({
     },
     targetValue: {
         type: Number,
-        default: 1
+        default: 1,
+        min: 1
     },
     unit: {
         type: String,
         default: 'times',
-        trim: true
+        trim: true,
+        maxlength: 30
     },
     category: {
         type: String,
@@ -37,12 +39,18 @@ const habitSchema = new mongoose.Schema({
     },
     color: {
         type: String,
-        default: '#8b7cff'
+        default: '#3ECF8E',
+        maxlength: 20
     },
     frequency: {
         type: String,
         enum: ['daily', 'weekdays', 'weekends'],
         default: 'daily'
+    },
+    timeOfDay: {
+        type: String,
+        enum: ['morning', 'afternoon', 'evening', 'anytime'],
+        default: 'anytime'
     },
     isArchived: {
         type: Boolean,

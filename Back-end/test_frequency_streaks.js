@@ -2,8 +2,13 @@ import {
     computeHabitStats,
     isScheduledDay,
     getPrevScheduledDateStr,
-    getLastScheduledDateOnOrBefore
+    getLastScheduledDateOnOrBefore,
+    isEntryCompleted,
+    computeDayOfWeekStats
 } from "./routes/habit.js";
+import { computeUserBadges } from "./utils/badgeEngine.js";
+import Habit from "./models/habit.js";
+import mongoose from "mongoose";
 
 // Helper to format date safely
 const toDateStr = (dateInput) => {
@@ -113,6 +118,67 @@ for (let i = 0; i < 30; i++) {
 }
 const stats100 = computeHabitStats({ frequency: "weekdays", targetType: "boolean", entries: allWeekdayEntries }, refDate);
 assert(stats100.completionRate30 === 100, `100% weekdays adherence produces 100% completion rate (got ${stats100.completionRate30}%)`);
+
+console.log("\n--- TEST 5: Bug Fix Regression Checks ---");
+
+// 5a. Accidental check + undo does not inflate bestStreak
+const undoHabit = {
+    frequency: "daily",
+    targetType: "boolean",
+    bestStreak: 5, // stale inflated stored value
+    entries: [{ dateStr: "2026-09-10", value: 1 }]
+};
+const undoStats = computeHabitStats(undoHabit, "2026-09-11");
+assert(undoStats.bestStreak === 1, `bestStreak derives from true history, not stale stored value (got ${undoStats.bestStreak})`);
+
+// 5b. Partial numeric entries do NOT count as completed in stats, dayOfWeek, or badges
+const partialNumericHabit = {
+    name: "Water",
+    category: "Health",
+    frequency: "daily",
+    targetType: "numeric",
+    targetValue: 8,
+    isArchived: false,
+    entries: [
+        { dateStr: "2026-09-10", value: 8 }, // completed
+        { dateStr: "2026-09-11", value: 3 }  // partial
+    ]
+};
+const numStats = computeHabitStats(partialNumericHabit, "2026-09-11");
+assert(numStats.totalCompletions === 1, `Partial numeric entry excluded from totalCompletions (got ${numStats.totalCompletions})`);
+assert(numStats.isCompletedToday === false, "Partial numeric entry is NOT completed today");
+assert(numStats.todayValue === 3, `todayValue tracks partial progress (got ${numStats.todayValue})`);
+
+const dow = computeDayOfWeekStats(partialNumericHabit);
+const dowSum = Object.values(dow).reduce((a, b) => a + b, 0);
+assert(dowSum === 1, `Partial numeric entry excluded from dayOfWeekStats (got total ${dowSum})`);
+
+const badges = computeUserBadges([partialNumericHabit], (h) => computeHabitStats(h, "2026-09-11"));
+const dedicationBadge = badges.find((b) => b.id === "dedication");
+assert(dedicationBadge.progress === 1, `Partial numeric entry excluded from badges (got ${dedicationBadge.progress})`);
+
+// 5c. Rest-day bonus completions do not mask missed scheduled days
+const restBonusHabit = {
+    frequency: "weekdays",
+    targetType: "boolean",
+    entries: [
+        { dateStr: "2026-09-12", value: 1 }, // Saturday (rest)
+        { dateStr: "2026-09-13", value: 1 }  // Sunday (rest)
+    ]
+};
+const restStats = computeHabitStats(restBonusHabit, "2026-09-13");
+assert(restStats.completionRate30 === 0, `Rest-day-only logs do not inflate 30-day scheduled completion rate (got ${restStats.completionRate30}%)`);
+
+// 5d. Mongoose subdocument push with value already set persists correctly
+const doc = new Habit({
+    name: "Pages",
+    targetType: "numeric",
+    targetValue: 10,
+    userId: new mongoose.Types.ObjectId()
+});
+doc.entries.push({ date: new Date(2026, 8, 11, 12), dateStr: "2026-09-11", note: "", value: 1, isFreeze: false });
+assert(doc.entries[0].value === 1, `First numeric entry stores value=1 in Mongoose subdocument (got ${doc.entries[0].value})`);
+assert(isEntryCompleted(doc.entries[0], doc) === false, "1/10 pages is not completed");
 
 console.log("\n==================================================");
 console.log("🎉 ALL TESTS PASSED SUCCESSFULLY! EVERYTHING WORKS!");
