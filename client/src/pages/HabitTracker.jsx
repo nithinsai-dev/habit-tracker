@@ -1116,7 +1116,7 @@ function HabitTracker({ setToken }) {
                             </div>
 
                             {targetType === 'numeric' && (
-                                <div className="form-row numeric-inputs-row">
+                                <div className="form-row">
                                     <div className="form-group">
                                         <label htmlFor="habit-target-val">Daily target</label>
                                         <input

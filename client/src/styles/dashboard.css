@@ -577,21 +577,6 @@
     max-width: 480px;
 }
 
-.habit-cat-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 2px;
-    flex-shrink: 0;
-    background-color: var(--muted);
-}
-
-.habit-cat-dot-career { background-color: var(--accent); }
-.habit-cat-dot-health { background-color: var(--accent); }
-.habit-cat-dot-fitness { background-color: var(--warning); }
-.habit-cat-dot-finance { background-color: var(--accent); }
-.habit-cat-dot-learning { background-color: var(--text); }
-.habit-cat-dot-general { background-color: var(--muted); }
-
 .habit-row-info {
     display: flex;
     flex-direction: column;
@@ -993,15 +978,6 @@ button.mini-strip-cell:hover:not(:disabled) {
 .muted-icon {
     color: var(--muted);
 }
-
-/* Color Swatch Presets */
-.color-swatch-0 { background-color: #3ECF8E; }
-.color-swatch-1 { background-color: #8b7cff; }
-.color-swatch-2 { background-color: #22d3ee; }
-.color-swatch-3 { background-color: #fb923c; }
-.color-swatch-4 { background-color: #f472b6; }
-.color-swatch-5 { background-color: #f59e0b; }
-.color-swatch-6 { background-color: #ec4899; }
 
 /* Achievements Modal */
 .badge-header-info {

@@ -839,7 +839,7 @@ const HabitDetail = ({ setToken }) => {
                                 </div>
 
                                 {editTargetType === 'numeric' && (
-                                    <div className="form-row numeric-inputs-row">
+                                    <div className="form-row">
                                         <div className="form-group">
                                             <label htmlFor="edit-target-val">Daily target</label>
                                             <input

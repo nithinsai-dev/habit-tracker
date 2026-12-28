@@ -13,8 +13,6 @@ export const HABIT_COLOR_PRESETS = [
     { hex: '#FB923C', label: 'Orange' },
 ];
 
-export const COLOR_HEX_LIST = HABIT_COLOR_PRESETS.map((c) => c.hex);
-
 const VALID_HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
 
 export function resolveHabitColor(color) {
