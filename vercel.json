@@ -1,13 +1,13 @@
 {
   "services": {
     "frontend": {
-      "root": "Front-end/react-app",
+      "root": "client",
       "rewrites": [
         { "source": "/(.*)", "destination": "/index.html" }
       ]
     },
     "backend": {
-      "root": "Back-end",
+      "root": "server",
       "entrypoint": "index.js"
     }
   },

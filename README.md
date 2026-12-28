@@ -47,14 +47,14 @@ A modern, full-stack habit tracking application built with the **MERN** stack (M
 - **Node.js** (v18 or newer recommended)
 - **MongoDB** (local instance at `mongodb://localhost:27017` or a MongoDB Atlas URI)
 
-### 1. Backend Setup
+### 1. Server Setup
 
 ```bash
-cd Back-end
+cd server
 npm install
 ```
 
-Create `Back-end/.env`:
+Create `server/.env`:
 
 ```env
 MONGO_URL=mongodb://localhost:27017/habittracker
@@ -70,10 +70,10 @@ npm run dev
 
 *Runs on `http://localhost:3000`.*
 
-### 2. Frontend Setup
+### 2. Client Setup
 
 ```bash
-cd Front-end/react-app
+cd client
 npm install
 npm run dev
 ```
@@ -87,18 +87,18 @@ npm run dev
 From the repository root:
 
 ```bash
-npm run dev:backend                     # Start backend with nodemon
-npm run dev:frontend                    # Start frontend Vite dev server
-npm run build:frontend                  # Build production frontend bundle
-npm test --prefix Back-end              # Run backend streak & regression tests
-npm run lint --prefix Front-end/react-app  # Lint frontend code
+npm run dev:server     # Start Express backend with nodemon
+npm run dev:client     # Start React + Vite frontend dev server
+npm run build:client   # Build production frontend bundle
+npm run test:server    # Run backend streak & regression tests
+npm run lint:client    # Lint frontend code
 ```
 
 ---
 
 ## Deployment (Vercel + MongoDB Atlas)
 
-This repo includes a root [vercel.json](./vercel.json) that deploys both `Front-end/react-app` and `Back-end` together via Vercel Services.
+This repo includes a root [vercel.json](./vercel.json) that deploys both `client` and `server` together via Vercel Services.
 
 Set these environment variables in your Vercel project settings:
 
